@@ -734,6 +734,16 @@ dialog h2{font-family:var(--serif);font-size:30px;line-height:1.08;font-weight:6
 dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-size:30px}
 .datos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.datos div{overflow-wrap:anywhere}.datos span{display:block;font-size:12px;color:var(--ink-3)}
 @media(max-width:640px){.datos{grid-template-columns:1fr}}
+
+.sem{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:13px}
+.sem i{width:13px;height:13px;border-radius:50%;flex:none}
+.sem-verde i{background:#1f8a4c}.sem-amarillo i{background:#e7b416}.sem-rojo i{background:#c8372d}
+.sol{border-left:5px solid transparent}.sol-verde{border-left-color:#1f8a4c}.sol-amarillo{border-left-color:#e7b416}.sol-rojo{border-left-color:#c8372d}
+.sol-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.sol-detalle{white-space:pre-wrap;overflow-wrap:anywhere}
+.resumen{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.btn.res{display:flex;align-items:center;gap:10px;height:auto;padding:10px 14px}.res strong{font-size:22px}.res.on{outline:2px solid currentColor}
+.previo{margin-top:10px}
 </style>
 </head>
 <body>
@@ -742,7 +752,7 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B2</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B3</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -796,7 +806,7 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
     Array.prototype.slice.call(arguments, 2).forEach(function (c) { if (c) n.appendChild(c); });
     return n;
   }
-  function aviso(t, error) { var a = $('aviso'); a.textContent = t || ''; a.hidden = !t; a.className = error ? 'error' : ''; }
+  function aviso(t, error) { var a = $('aviso'); a.textContent = t || ''; a.hidden = !t; a.className = error ? 'error' : ''; if (t) a.scrollIntoView({ block: 'nearest' }); }
   function hoy() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date()); }
   function f(s) { return s ? s.split('-').reverse().join('/') : ''; }
   function rango(e) { return f(e.inicio) + (e.fin && e.fin !== e.inicio ? ' al ' + f(e.fin) : ''); }
@@ -880,6 +890,122 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
     abrir(caja);
   }
 
+  // Solicitudes de apoyo ligadas a un evento aprobado. El color lo calcula la base.
+  var MATERIALES = [['cobertura','Fotos (cobertura)'],['flyer','Imagen o flyer'],['newsletter','Newsletter'],['comunicado','Comunicado'],['menu','Menú'],['video','Video']];
+  var SEMAFORO = { verde: 'Verde · A tiempo', amarillo: 'Amarillo · Fuera de tiempo', rojo: 'Rojo · Muy fuera de tiempo' };
+  var ESTADOS_SOL = { nueva: 'Nueva', en_proceso: 'En proceso', entregada: 'Entregada', rechazada: 'No procede', cancelada: 'Cancelada' };
+  var LISTOS = [], FIL = { color: '', estado: '', area: '' };
+  function nombreMaterial(k) { var m = MATERIALES.filter(function (x) { return x[0] === k; })[0]; return m ? m[1] : k; }
+  function puede(id) { return LISTOS.some(function (e) { return e.id === id; }); }
+  function marca(c) { return el('span', { class: 'sem sem-' + c }, el('i', { 'aria-hidden': 'true' }), el('span', { text: SEMAFORO[c] || c })); }
+  function momento(t) { return new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(t)); }
+  function opciones(lista, vacio) {
+    var s = el('select'); if (vacio) s.appendChild(el('option', { value: '', text: vacio }));
+    lista.forEach(function (o) { s.appendChild(el('option', { value: o[0], text: o[1] })); });
+    return s;
+  }
+  function explica(r, material) {
+    var t = 'Se pide con ' + r.dias_anticipacion + (r.dias_anticipacion === 1 ? ' día' : ' días') + ' de anticipación; lo recomendado son ' + r.anticipacion_recomendada + '.';
+    if (r.limite_produccion) t += ' Si se envía ahora, Diseño podría tenerlo a partir del ' + momento(r.limite_produccion) + ' h.';
+    return t + (r.semaforo === 'verde' ? '' : ' La solicitud se puede enviar de todos modos.');
+  }
+  function solicitar(eventoId) {
+    var ev = opciones(LISTOS.map(function (e) { return [e.id, e.nombre + ' · ' + f(e.inicio)]; }), 'Elige un evento');
+    var mat = opciones(MATERIALES, 'Elige una opción');
+    var fecha = el('input', { type: 'date' });
+    var detalle = el('textarea', { maxlength: 2000, placeholder: 'Qué necesitas y datos que deben incluirse' });
+    [ev, mat, fecha, detalle].forEach(function (c) { c.required = true; });
+    var previo = el('div', { class: 'previo', role: 'status' });
+    var error = el('p', { role: 'alert', style: 'color:var(--err)' });
+    var enviar = el('button', { type: 'submit', text: 'Enviar solicitud' });
+    var n = 0;
+    function evento() { return LISTOS.filter(function (e) { return e.id === ev.value; })[0]; }
+    function limites() {
+      var e = evento(), foto = mat.value === 'cobertura';
+      fecha.removeAttribute('min'); fecha.removeAttribute('max');
+      if (e && foto) { var fin = e.fin || e.inicio; fecha.min = e.inicio; fecha.max = fin; if (fecha.value < e.inicio || fecha.value > fin) fecha.value = e.inicio; }
+      else { fecha.min = hoy(); if (e && !fecha.value) fecha.value = e.inicio >= hoy() ? e.inicio : hoy(); }
+      etqFecha.firstChild.textContent = foto ? 'Fecha de las fotos' : 'Fecha en que lo necesitas';
+    }
+    async function revisar() {
+      var v = ++n; previo.replaceChildren();
+      if (!ev.value || !mat.value || !fecha.value) return;
+      var r = await sb.rpc('semaforo_previo', { p_evento: ev.value, p_material: mat.value, p_fecha: fecha.value });
+      if (v !== n) return;
+      var x = r.data && r.data[0];
+      if (x) previo.replaceChildren(marca(x.semaforo), el('p', { class: 'muted', text: explica(x, mat.value) }));
+    }
+    var etqFecha = el('label', { text: 'Fecha en que lo necesitas' }, fecha);
+    ev.onchange = mat.onchange = function () { limites(); revisar(); };
+    fecha.onchange = revisar;
+    if (eventoId) ev.value = eventoId;
+    var form = el('form', { onsubmit: async function (x) {
+      x.preventDefault(); error.textContent = ''; enviar.disabled = true;
+      try {
+        ok(await sb.from('solicitudes').insert({ evento_id: ev.value, material: mat.value, fecha_requerida: fecha.value, detalle: detalle.value.trim() }));
+        var id = ev.value, que = nombreMaterial(mat.value);
+        dlg.close(); await refrescar('Solicitud enviada: ' + que + '.');
+        abrir(el('h2', { text: 'Solicitud enviada' }), el('p', { text: que + ' quedó registrada. Puedes dar seguimiento en «Solicitudes».' }),
+          el('div', { class: 'actions' }, el('button', { type: 'button', text: 'Pedir algo más para este evento', onclick: function () { solicitar(id); } })));
+      } catch (z) { error.textContent = z.message; enviar.disabled = false; }
+    } },
+      el('div', { class: 'grid' }, el('label', { class: 'full', text: 'Evento' }, ev), el('label', { text: '¿Qué necesitas?' }, mat), etqFecha, el('label', { class: 'full', text: 'Detalle de la solicitud' }, detalle)),
+      previo, error, el('div', { class: 'actions' }, enviar));
+    abrir(el('div', { class: 'card' }, el('h2', { text: 'Solicitar apoyo a Diseño y Comunicación' }), form));
+    limites(); revisar();
+  }
+  function botonSolicitar(id) { return el('button', { type: 'button', text: 'Solicitar apoyo', onclick: function (x) { x.stopPropagation(); solicitar(id); } }); }
+
+  async function vistaSolicitudes(v) {
+    var todas = ok(await sb.from('solicitudes').select('*').order('creado_en', { ascending: false }));
+    if (!admin) {
+      if (LISTOS.length) v.appendChild(el('div', { class: 'actions' }, el('button', { type: 'button', text: 'Nueva solicitud', onclick: function () { solicitar(); } })));
+      else v.appendChild(el('div', { class: 'card', text: 'Podrás solicitar apoyo cuando tengas un evento aprobado, ya sea que lo hayas registrado o que figures como responsable.' }));
+    }
+    var resumen = el('div', { class: 'resumen' });
+    ['verde', 'amarillo', 'rojo'].forEach(function (c) {
+      var n = todas.filter(function (s) { return s.semaforo === c; }).length;
+      resumen.appendChild(el('button', { type: 'button', class: 'btn res res-' + c + (FIL.color === c ? ' on' : ''), 'aria-pressed': String(FIL.color === c), onclick: function () { FIL.color = FIL.color === c ? '' : c; pintar(); } },
+        el('strong', { text: String(n) }), marca(c)));
+    });
+    v.appendChild(resumen);
+    var lista = el('div');
+    var est = opciones(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; }), 'Todos'); est.value = FIL.estado;
+    est.onchange = function () { FIL.estado = est.value; pinta(); };
+    var barra = el('div', { class: 'barra' }, el('label', { text: 'Estado de la solicitud' }, est));
+    if (admin) {
+      var area = opciones(AREAS.map(function (a) { return [a, a]; }), 'Todas'); area.value = FIL.area;
+      area.onchange = function () { FIL.area = area.value; pinta(); };
+      barra.appendChild(el('label', { text: 'Área' }, area));
+    }
+    v.appendChild(barra); v.appendChild(lista);
+    function pinta() {
+      lista.replaceChildren();
+      var ver = todas.filter(function (s) { return (!FIL.color || s.semaforo === FIL.color) && (!FIL.estado || s.estado === FIL.estado) && (!admin || !FIL.area || s.evento_area === FIL.area); });
+      if (!ver.length) lista.appendChild(el('p', { class: 'muted', text: todas.length ? 'No hay solicitudes con estos filtros.' : 'Todavía no hay solicitudes.' }));
+      ver.forEach(function (s) {
+        var c = el('article', { class: 'card sol sol-' + s.semaforo },
+          el('div', { class: 'sol-top' }, marca(s.semaforo), el('span', { class: 'pill ' + s.estado, text: ESTADOS_SOL[s.estado] || s.estado })),
+          el('h3', { text: 'SOL-' + String(s.folio).padStart(4, '0') + ' · ' + nombreMaterial(s.material) }),
+          el('div', { class: 'muted', text: s.evento_nombre + ' (' + f(s.evento_inicio) + ') · ' + (s.evento_area || '') }),
+          el('div', { class: 'muted', text: 'Se necesita: ' + f(s.fecha_requerida) + ' · Enviada: ' + momento(s.creado_en) + ' h · Anticipación: ' + s.dias_anticipacion + ' de ' + s.anticipacion_recomendada + ' días' }),
+          el('div', { class: 'muted', text: 'Solicita: ' + (s.solicitante_nombre || s.solicitante_correo || '[DATO]') + (s.entregada_en ? ' · Entregada: ' + momento(s.entregada_en) + ' h' : '') }),
+          el('p', { class: 'sol-detalle', text: s.detalle }),
+          s.comentario_admin ? el('p', { class: 'muted', text: 'Comentario: ' + s.comentario_admin }) : null);
+        if (admin) {
+          var estado = opciones(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; })); estado.value = s.estado;
+          var nota = el('input', { type: 'text', maxlength: 1000 }); nota.value = s.comentario_admin || '';
+          c.appendChild(el('div', { class: 'barra' }, el('label', { text: 'Cambiar estado' }, estado), el('label', { text: 'Comentario' }, nota),
+            el('button', { type: 'button', class: 'ghost', text: 'Guardar', onclick: async function () {
+              try { ok(await sb.from('solicitudes').update({ estado: estado.value, comentario_admin: nota.value.trim() || null }).eq('id', s.id)); await refrescar('Solicitud actualizada.'); } catch (x) { aviso(x.message, true); }
+            } })));
+        }
+        lista.appendChild(c);
+      });
+    }
+    pinta();
+  }
+
   // Detalle del evento
   async function refrescar(msg) { await pintar(); aviso(msg); }
   function verEvento(e) {
@@ -913,6 +1039,7 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
       acciones.appendChild(el('button', { class: 'ghost', type: 'button', text: 'Editar evento', onclick: function () { editar(e, refrescar); } }));
       partes.push(acciones, error);
     }
+    if (yo && puede(e.id)) partes.push(el('div', { class: 'actions' }, botonSolicitar(e.id)));
     abrir.apply(null, partes.filter(Boolean));
   }
 
@@ -1057,6 +1184,7 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
 
   var vistas = {
     calendario: calendario,
+    solicitudes: vistaSolicitudes,
     entrar: async function (v) {
       v.appendChild(formulario('Iniciar sesión', [campo('Correo', 'correo', 'email', { required: '' }), campo('Contraseña', 'clave', 'password', { required: '', autocomplete: 'current-password' })], 'Entrar', async function (d) {
         var r = await sb.auth.signInWithPassword({ email: d.correo, password: d.clave });
@@ -1093,7 +1221,7 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
     mios: async function (v) {
       var lista = ok(await sb.from('eventos').select('*').eq('solicitante_id', yo.id).order('inicio'));
       if (!lista.length) v.appendChild(el('p', { class: 'muted', text: 'Todavía no has registrado eventos.' }));
-      lista.forEach(function (e) { v.appendChild(tarjeta(e, true)); });
+      lista.forEach(function (e) { var c = tarjeta(e, true); if (puede(e.id)) c.appendChild(el('div', { class: 'actions' }, botonSolicitar(e.id))); v.appendChild(c); });
     },
     eventos: async function (v) {
       var lista = ok(await sb.from('eventos').select('*').order('inicio'));
@@ -1167,23 +1295,23 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
 
   function secciones() {
     if (!yo) return [['calendario','Calendario'],['entrar','Entrar o crear cuenta']];
-    if (admin) return [['calendario','Calendario'],['eventos','Autorizar y editar'],['registrar','Agregar evento'],['cuentas','Usuarios']];
-    return [['calendario','Calendario'],['registrar','Registrar evento'],['mios','Mis eventos']];
+    if (admin) return [['calendario','Calendario'],['eventos','Autorizar y editar'],['solicitudes','Solicitudes'],['registrar','Agregar evento'],['cuentas','Usuarios']];
+    return [['calendario','Calendario'],['registrar','Registrar evento'],['mios','Mis eventos'],['solicitudes','Solicitudes']];
   }
   var turno = 0;
-  var SUBTITULOS = { calendario: 'Eventos del Club.', eventos: 'Revisa, autoriza y actualiza las solicitudes.', registrar: 'Completa los datos del evento.', mios: 'Seguimiento de los eventos que registraste.', cuentas: 'Cuentas de la plataforma.', entrar: 'Accede para registrar eventos.' };
+  var SUBTITULOS = { solicitudes: 'Apoyo de Diseño y Comunicación para eventos aprobados.', calendario: 'Eventos del Club.', eventos: 'Revisa, autoriza y actualiza las solicitudes.', registrar: 'Completa los datos del evento.', mios: 'Seguimiento de los eventos que registraste.', cuentas: 'Cuentas de la plataforma.', entrar: 'Accede para registrar eventos.' };
   async function pintar() {
     var n = ++turno, caja = el('div');
     [['menu', 'nav-item'], ['abajo', 'bn-item']].forEach(function (z) {
       var menu = $(z[0]);
       menu.replaceChildren.apply(menu, secciones().map(function (s) {
         var b = el('button', { type: 'button', class: z[1] + (s[0] === actual ? ' active' : ''), 'aria-pressed': String(s[0] === actual), onclick: function () { actual = s[0]; aviso(''); pintar(); } });
-        b.innerHTML = ICONOS[s[0]] || '';
+        b.innerHTML = ICONOS[s[0]] || (s[0] === 'solicitudes' ? ICONOS.registrar : '') || '';
         b.appendChild(el('span', { text: s[1] }));
         return b;
       }));
     });
-    try { await vistas[actual](caja); } catch (e) { aviso('No se pudo cargar: ' + e.message, true); }
+    try { LISTOS = yo ? (await sb.rpc('eventos_para_solicitud')).data || [] : []; await vistas[actual](caja); } catch (e) { aviso('No se pudo cargar: ' + e.message, true); }
     if (n === turno) {
       $('vista').replaceChildren(caja);
       var sec = secciones().filter(function (x) { return x[0] === actual; })[0];
