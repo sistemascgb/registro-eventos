@@ -744,6 +744,20 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
 .resumen{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
 .btn.res{display:flex;align-items:center;gap:10px;height:auto;padding:10px 14px}.res strong{font-size:22px}.res.on{outline:2px solid currentColor}
 .previo{margin-top:10px}
+
+.card.sol.sol-verde,.card.sol.sol-verde:hover{border-left-color:#1f8a4c}.card.sol.sol-amarillo,.card.sol.sol-amarillo:hover{border-left-color:#e7b416}.card.sol.sol-rojo,.card.sol.sol-rojo:hover{border-left-color:#c8372d}
+.reporte summary{cursor:pointer;font-weight:700}
+.rep-caja{overflow-x:auto;margin:12px 0}
+table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{border:1px solid #d5ddd7;padding:6px 8px;text-align:left}.rep th{background:#eef3ef}
+#imprime{display:none}
+@media print{
+ @page{size:landscape;margin:12mm}
+ html,body{height:auto!important;overflow:visible!important;background:#fff!important}
+ body:has(#imprime)>*:not(#imprime){display:none!important}
+ #imprime{display:block;color:#000}#imprime h1{font-size:18px}#imprime h2{font-size:15px}#imprime p{font-size:12px}
+ #imprime .rep-caja{overflow:visible}#imprime table.rep{font-size:10px}#imprime tr{break-inside:avoid}
+ #imprime th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head>
 <body>
@@ -752,7 +766,7 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B3</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B4</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -956,6 +970,125 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
   }
   function botonSolicitar(id) { return el('button', { type: 'button', text: 'Solicitar apoyo', onclick: function (x) { x.stopPropagation(); solicitar(id); } }); }
 
+  // Reporte de solicitudes por rango de fechas de envío (Excel y PDF)
+  var REP = { desde: '', hasta: '' };
+  var COLORES = ['verde', 'amarillo', 'rojo'];
+  var CORTO = { verde: 'Verde', amarillo: 'Amarillo', rojo: 'Rojo' };
+  function diaMx(t) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(t)); }
+  function folioDe(s) { return 'SOL-' + String(s.folio).padStart(4, '0'); }
+  function porciento(n, t) { return t ? Math.round(n * 100 / t) + '%' : '0%'; }
+  function entregaDe(s) { return s.entregada_en ? (diaMx(s.entregada_en) <= s.fecha_requerida ? 'A tiempo' : 'Después de la fecha') : ''; }
+  function armaReporte(todas, area) {
+    var l = todas.filter(function (s) { var d = diaMx(s.creado_en); return (!REP.desde || d >= REP.desde) && (!REP.hasta || d <= REP.hasta) && (!area || s.evento_area === area); })
+      .sort(function (a, b) { return a.folio - b.folio; });
+    function cuenta(sub, c) { return sub.filter(function (s) { return s.semaforo === c; }).length; }
+    function agrupa(titulo, clave) {
+      var claves = []; l.forEach(function (s) { var k = clave(s); if (claves.indexOf(k) < 0) claves.push(k); });
+      return [[titulo, 'Verde', 'Amarillo', 'Rojo', 'Total']].concat(claves.sort().map(function (k) {
+        var sub = l.filter(function (s) { return clave(s) === k; });
+        return [k, cuenta(sub, 'verde'), cuenta(sub, 'amarillo'), cuenta(sub, 'rojo'), sub.length];
+      }));
+    }
+    var entregadas = l.filter(function (s) { return s.entregada_en; });
+    return {
+      lista: l,
+      periodo: 'Solicitudes enviadas ' + (REP.desde ? 'del ' + f(REP.desde) : 'desde el inicio') + (REP.hasta ? ' al ' + f(REP.hasta) : ' a la fecha') + (area ? ' · Área: ' + area : ' · Todas las áreas'),
+      semaforo: [['Semáforo', 'Solicitudes', 'Porcentaje']].concat(COLORES.map(function (c) { return [SEMAFORO[c], cuenta(l, c), porciento(cuenta(l, c), l.length)]; }), [['Total', l.length, l.length ? '100%' : '0%']]),
+      area: agrupa('Área', function (s) { return s.evento_area || '[DATO]'; }),
+      material: agrupa('Tipo de solicitud', function (s) { return nombreMaterial(s.material); }),
+      estado: agrupa('Estado', function (s) { return ESTADOS_SOL[s.estado] || s.estado; }),
+      entrega: 'Entregadas: ' + entregadas.length + ' · A tiempo: ' + entregadas.filter(function (s) { return entregaDe(s) === 'A tiempo'; }).length + ' · Después de la fecha: ' + entregadas.filter(function (s) { return entregaDe(s) !== 'A tiempo'; }).length,
+      detalle: [['Folio', 'Enviada', 'Semáforo', 'Tipo', 'Evento', 'Área', 'Fecha del evento', 'Se necesita', 'Días de anticipación', 'Días recomendados', 'Estado', 'Entregada', 'Entrega', 'Solicita', 'Detalle', 'Comentario']].concat(l.map(function (s) {
+        return [folioDe(s), { d: diaMx(s.creado_en) }, CORTO[s.semaforo], nombreMaterial(s.material), s.evento_nombre, s.evento_area || '', { d: s.evento_inicio }, { d: s.fecha_requerida }, s.dias_anticipacion, s.anticipacion_recomendada, ESTADOS_SOL[s.estado] || s.estado, s.entregada_en ? { d: diaMx(s.entregada_en) } : '', entregaDe(s), s.solicitante_nombre || s.solicitante_correo || '', s.detalle, s.comentario_admin || ''];
+      }))
+    };
+  }
+
+  // Archivo .xlsx mínimo (ZIP sin compresión), sin librerías externas
+  var CRC = (function () { var t = [], n, k, c; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = 0xffffffff; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function zip(archivos) {
+    var enc = new TextEncoder(), partes = [], central = [], pos = 0;
+    function cab(n, vals) { var b = new Uint8Array(n), v = new DataView(b.buffer), o = 0; vals.forEach(function (x) { if (x[1] === 2) v.setUint16(o, x[0], true); else v.setUint32(o, x[0], true); o += x[1]; }); return b; }
+    archivos.forEach(function (a) {
+      var nom = enc.encode(a[0]), dat = enc.encode(a[1]), c = crc32(dat);
+      var local = cab(30, [[0x04034b50, 4], [20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [c, 4], [dat.length, 4], [dat.length, 4], [nom.length, 2], [0, 2]]);
+      central.push(cab(46, [[0x02014b50, 4], [20, 2], [20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [c, 4], [dat.length, 4], [dat.length, 4], [nom.length, 2], [0, 2], [0, 2], [0, 2], [0, 2], [0, 4], [pos, 4]]), nom);
+      partes.push(local, nom, dat); pos += local.length + nom.length + dat.length;
+    });
+    var tam = central.reduce(function (n, x) { return n + x.length; }, 0);
+    var fin = cab(22, [[0x06054b50, 4], [0, 2], [0, 2], [archivos.length, 2], [archivos.length, 2], [tam, 4], [pos, 4], [0, 2]]);
+    return new Blob(partes.concat(central, [fin]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function xml(t) { return String(t).replace(/[^\t\n\r -퟿-�\uD800-\uDFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function letra(i) { return String.fromCharCode(65 + i); }
+  function hoja(filas, anchos, negritas) {
+    var cuerpo = filas.map(function (fila, i) {
+      return '<row r="' + (i + 1) + '">' + fila.map(function (v, j) {
+        var r = ' r="' + letra(j) + (i + 1) + '"', b = negritas.indexOf(i) >= 0;
+        if (typeof v === 'number') return '<c' + r + '><v>' + v + '</v></c>';
+        if (v && v.d) return '<c' + r + ' s="2"><v>' + (Date.parse(v.d) / 86400000 + 25569) + '</v></c>';
+        return '<c' + r + (b ? ' s="1"' : '') + ' t="inlineStr"><is><t xml:space="preserve">' + xml(v == null ? '' : v) + '</t></is></c>';
+      }).join('') + '</row>';
+    }).join('');
+    return '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>' + anchos.map(function (a, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + a + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' + cuerpo + '</sheetData></worksheet>';
+  }
+  function libro(R) {
+    var resumen = [['Reporte de solicitudes · Semáforo'], [R.periodo], []], negritas = [0];
+    [R.semaforo, R.area, R.material, R.estado].forEach(function (t) { negritas.push(resumen.length); resumen = resumen.concat(t, [[]]); });
+    resumen.push([R.entrega]);
+    var m = 'http://schemas.openxmlformats.org/', cab = '<?xml version="1.0" encoding="UTF-8"?>', tipo = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+    return zip([
+      ['[Content_Types].xml', cab + '<Types xmlns="' + m + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + tipo + 'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="' + tipo + 'styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + tipo + 'worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="' + tipo + 'worksheet+xml"/></Types>'],
+      ['_rels/.rels', cab + '<Relationships xmlns="' + m + 'package/2006/relationships"><Relationship Id="rId1" Type="' + m + 'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', cab + '<workbook xmlns="' + m + 'spreadsheetml/2006/main" xmlns:r="' + m + 'officeDocument/2006/relationships"><sheets><sheet name="Resumen" sheetId="1" r:id="rId1"/><sheet name="Detalle" sheetId="2" r:id="rId2"/></sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', cab + '<Relationships xmlns="' + m + 'package/2006/relationships"><Relationship Id="rId1" Type="' + m + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + m + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="' + m + 'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml', cab + '<styleSheet xmlns="' + m + 'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="14" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+      ['xl/worksheets/sheet1.xml', hoja(resumen, [32, 14, 14, 10, 10], negritas)],
+      ['xl/worksheets/sheet2.xml', hoja(R.detalle, [11, 12, 11, 20, 28, 20, 16, 13, 20, 18, 13, 12, 20, 24, 50, 30], [0])]
+    ]);
+  }
+  function descargar(blob, nombre) {
+    var a = el('a', { href: URL.createObjectURL(blob), download: nombre });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  function tabla(filas) {
+    var t = el('table', { class: 'rep' });
+    filas.forEach(function (fila, i) {
+      var tr = el('tr'); fila.forEach(function (v) { tr.appendChild(el(i ? 'td' : 'th', { text: v && v.d ? f(v.d) : String(v == null ? '' : v) })); }); t.appendChild(tr);
+    });
+    return el('div', { class: 'rep-caja' }, t);
+  }
+  function bloques(R) {
+    return [R.semaforo, R.area, R.material, R.estado].map(tabla).concat([el('p', { text: R.entrega })]);
+  }
+  function imprimir(R) {
+    var caja = $('imprime') || document.body.appendChild(el('div', { id: 'imprime' }));
+    // En el PDF el detalle lleva solo las columnas que caben en hoja horizontal.
+    var cols = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12];
+    caja.replaceChildren.apply(caja, [el('h1', { text: 'Club de Golf Bellavista · Reporte de solicitudes' }), el('p', { text: R.periodo + ' · Generado: ' + momento(Date.now()) + ' h' })].concat(bloques(R),
+      [el('h2', { text: 'Detalle' }), tabla(R.detalle.map(function (fila) { return cols.map(function (i) { return fila[i]; }); }))]));
+    window.print();
+  }
+  function seccionReporte(todas) {
+    if (!REP.desde && !REP.hasta) { REP.desde = hoy().slice(0, 8) + '01'; REP.hasta = hoy(); }
+    var salida = el('div'), R;
+    function fecha(etq, clave) { var i = el('input', { type: 'date' }); i.value = REP[clave]; i.onchange = function () { REP[clave] = i.value; calcula(); }; return el('label', { text: etq }, i); }
+    var xls = el('button', { type: 'button', text: 'Exportar a Excel', onclick: function () { descargar(libro(R), 'Reporte_solicitudes_' + (REP.desde || 'inicio') + '_a_' + (REP.hasta || hoy()) + '.xlsx'); } });
+    var pdf = el('button', { type: 'button', class: 'ghost', text: 'Exportar a PDF', onclick: function () { imprimir(R); } });
+    function calcula() {
+      R = armaReporte(todas, FIL.area);
+      var mal = REP.desde && REP.hasta && REP.desde > REP.hasta;
+      xls.disabled = pdf.disabled = mal || !R.lista.length;
+      salida.replaceChildren.apply(salida, mal ? [el('p', { role: 'alert', text: 'La fecha inicial es posterior a la final.' })] : [el('p', { class: 'muted', text: R.periodo })].concat(R.lista.length ? bloques(R) : [el('p', { class: 'muted', text: 'No hay solicitudes en ese rango.' })]));
+    }
+    calcula();
+    var d = el('details', { class: 'card reporte' }, el('summary', { text: 'Reporte por rango de fechas' }),
+      el('div', { class: 'barra' }, fecha('Enviadas desde', 'desde'), fecha('Hasta', 'hasta')), el('div', { class: 'actions' }, xls, pdf), salida);
+    d.open = !!REP.abierto; d.ontoggle = function () { REP.abierto = d.open; };
+    return { nodo: d, calcula: calcula };
+  }
+
   async function vistaSolicitudes(v) {
     var todas = ok(await sb.from('solicitudes').select('*').order('creado_en', { ascending: false }));
     if (!admin) {
@@ -975,10 +1108,11 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
     var barra = el('div', { class: 'barra' }, el('label', { text: 'Estado de la solicitud' }, est));
     if (admin) {
       var area = opciones(AREAS.map(function (a) { return [a, a]; }), 'Todas'); area.value = FIL.area;
-      area.onchange = function () { FIL.area = area.value; pinta(); };
+      area.onchange = function () { FIL.area = area.value; pinta(); rep.calcula(); };
       barra.appendChild(el('label', { text: 'Área' }, area));
     }
-    v.appendChild(barra); v.appendChild(lista);
+    var rep = admin ? seccionReporte(todas) : null;
+    v.appendChild(barra); if (rep) v.appendChild(rep.nodo); v.appendChild(lista);
     function pinta() {
       lista.replaceChildren();
       var ver = todas.filter(function (s) { return (!FIL.color || s.semaforo === FIL.color) && (!FIL.estado || s.estado === FIL.estado) && (!admin || !FIL.area || s.evento_area === FIL.area); });
