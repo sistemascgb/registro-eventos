@@ -749,6 +749,25 @@ dialog .card{border:0;padding:0}dialog .card h2{font-family:var(--serif);font-si
 .reporte summary{cursor:pointer;font-weight:700}
 .rep-caja{overflow-x:auto;margin:12px 0}
 table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{border:1px solid #d5ddd7;padding:6px 8px;text-align:left}.rep th{background:#eef3ef}
+.caminos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.btn.camino{display:flex;flex-direction:column;align-items:flex-start;height:auto;padding:10px 14px;text-align:left}.camino span{font-size:12px;font-weight:500}.btn.camino.on{outline:2px solid var(--green);background:var(--green-soft)}
+.actions.crear{margin:0 0 6px}
+.filtros{justify-content:flex-start}
+.bloque{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}.bloque h3{margin-bottom:10px}
+.item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.hecho{background:var(--ok-soft);color:var(--ok);border-radius:10px;padding:8px 12px;font-weight:700;margin-bottom:10px}
+.hist-sol{margin:0;padding-left:18px}.hist-sol li{margin-bottom:10px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.tkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
+.btn.tkpi{display:flex;flex-direction:column;align-items:flex-start;height:auto;padding:14px 16px;text-align:left;white-space:normal}
+.tkpi strong{font-size:32px;line-height:1.1}.tkpi small{font-weight:500;color:var(--ink-3)}
+.btn.k-verde{border-top:6px solid #1f8a4c}.btn.k-amarillo{border-top:6px solid #e7b416}.btn.k-rojo{border-top:6px solid #c8372d}
+.tgrid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:12px 0}.tgrid2 .card{margin:0}
+.tfila{display:grid;grid-template-columns:130px 1fr;gap:2px 10px;align-items:center;margin-bottom:10px}.tfila small{grid-column:2;color:var(--ink-3)}
+.tbar{display:flex;height:12px;background:var(--surface-2);border-radius:6px;overflow:hidden}.tbar i{display:block;height:100%}
+.b-verde{background:#1f8a4c}.b-amarillo{background:#e7b416}.b-rojo{background:#c8372d}
+.btn.fila-top{display:block;width:100%;text-align:left;margin-bottom:6px;white-space:normal;height:auto;padding:8px 12px}
+@media(max-width:640px){.caminos{grid-template-columns:1fr}.tfila{grid-template-columns:100px 1fr}}
 #imprime{display:none}
 @media print{
  @page{size:landscape;margin:12mm}
@@ -766,7 +785,7 @@ table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{bor
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B4</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B5</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -904,13 +923,16 @@ table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{bor
     abrir(caja);
   }
 
-  // Solicitudes de apoyo ligadas a un evento aprobado. El color lo calcula la base.
-  var MATERIALES = [['cobertura','Fotos (cobertura)'],['flyer','Imagen o flyer'],['newsletter','Newsletter'],['comunicado','Comunicado'],['menu','Menú'],['video','Video']];
+  // Solicitudes a Diseño: ligadas a un evento aprobado o sin evento (ticket). El color lo calcula la base.
+  var MATERIALES = [['cobertura','Fotos (cobertura)'],['flyer','Imagen o flyer'],['newsletter','Newsletter'],['comunicado','Comunicado'],['menu','Menú'],['video','Video'],['reconocimiento','Reconocimiento'],['senalamiento','Señalamiento'],['cambio_menor','Cambio menor'],['impresion_interna','Impresión interna'],['impresion_externa','Impresión externa'],['otro','Otro']];
   var SEMAFORO = { verde: 'Verde · A tiempo', amarillo: 'Amarillo · Fuera de tiempo', rojo: 'Rojo · Muy fuera de tiempo' };
-  var ESTADOS_SOL = { nueva: 'Nueva', en_proceso: 'En proceso', entregada: 'Entregada', rechazada: 'No procede', cancelada: 'Cancelada' };
-  var LISTOS = [], FIL = { color: '', estado: '', area: '' };
+  var ESTADOS_SOL = { nueva: 'Nueva', info_pendiente: 'Información pendiente', en_proceso: 'En diseño', en_revision: 'En revisión', cambios_solicitados: 'Cambios solicitados', aprobada: 'Aprobada', entregada: 'Entregada', rechazada: 'No procede', cancelada: 'Cancelada' };
+  var CERRADOS = ['entregada', 'rechazada', 'cancelada'];
+  var DISENADORES = ['Axel', 'Lucero'];
+  var LISTOS = [], FIL = { color: '', estado: '', area: '', origen: '', atiende: '', cambios: false };
   function nombreMaterial(k) { var m = MATERIALES.filter(function (x) { return x[0] === k; })[0]; return m ? m[1] : k; }
   function puede(id) { return LISTOS.some(function (e) { return e.id === id; }); }
+  function puedeTicket() { return !!yo && (admin || !!(perfil && perfil.activo)); }
   function marca(c) { return el('span', { class: 'sem sem-' + c }, el('i', { 'aria-hidden': 'true' }), el('span', { text: SEMAFORO[c] || c })); }
   function momento(t) { return new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(t)); }
   function opciones(lista, vacio) {
@@ -918,24 +940,30 @@ table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{bor
     lista.forEach(function (o) { s.appendChild(el('option', { value: o[0], text: o[1] })); });
     return s;
   }
-  function explica(r, material) {
+  function pares(l) { return l.map(function (x) { return [x, x]; }); }
+  function explica(r) {
     var t = 'Se pide con ' + r.dias_anticipacion + (r.dias_anticipacion === 1 ? ' día' : ' días') + ' de anticipación; lo recomendado son ' + r.anticipacion_recomendada + '.';
     if (r.limite_produccion) t += ' Si se envía ahora, Diseño podría tenerlo a partir del ' + momento(r.limite_produccion) + ' h.';
     return t + (r.semaforo === 'verde' ? '' : ' La solicitud se puede enviar de todos modos.');
   }
-  function solicitar(eventoId) {
+  // camino: 'evento' o 'ticket'
+  function solicitar(eventoId, camino) {
+    if (!camino) camino = eventoId || LISTOS.length ? 'evento' : 'ticket';
+    var ticket = camino === 'ticket';
     var ev = opciones(LISTOS.map(function (e) { return [e.id, e.nombre + ' · ' + f(e.inicio)]; }), 'Elige un evento');
+    var titulo = el('input', { type: 'text', maxlength: 120, minlength: 3, placeholder: 'Ej. Señalamiento para vestidores' });
+    var area = opciones(pares(AREAS), 'Elige un área'); if (perfil && AREAS.indexOf(perfil.area) >= 0) area.value = perfil.area;
     var mat = opciones(MATERIALES, 'Elige una opción');
     var fecha = el('input', { type: 'date' });
     var detalle = el('textarea', { maxlength: 2000, placeholder: 'Qué necesitas y datos que deben incluirse' });
-    [ev, mat, fecha, detalle].forEach(function (c) { c.required = true; });
+    (ticket ? [titulo, area, mat, fecha, detalle] : [ev, mat, fecha, detalle]).forEach(function (c) { c.required = true; });
     var previo = el('div', { class: 'previo', role: 'status' });
     var error = el('p', { role: 'alert', style: 'color:var(--err)' });
     var enviar = el('button', { type: 'submit', text: 'Enviar solicitud' });
     var n = 0;
     function evento() { return LISTOS.filter(function (e) { return e.id === ev.value; })[0]; }
     function limites() {
-      var e = evento(), foto = mat.value === 'cobertura';
+      var e = ticket ? null : evento(), foto = !ticket && mat.value === 'cobertura';
       fecha.removeAttribute('min'); fecha.removeAttribute('max');
       if (e && foto) { var fin = e.fin || e.inicio; fecha.min = e.inicio; fecha.max = fin; if (fecha.value < e.inicio || fecha.value > fin) fecha.value = e.inicio; }
       else { fecha.min = hoy(); if (e && !fecha.value) fecha.value = e.inicio >= hoy() ? e.inicio : hoy(); }
@@ -943,39 +971,50 @@ table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{bor
     }
     async function revisar() {
       var v = ++n; previo.replaceChildren();
-      if (!ev.value || !mat.value || !fecha.value) return;
-      var r = await sb.rpc('semaforo_previo', { p_evento: ev.value, p_material: mat.value, p_fecha: fecha.value });
+      if ((!ticket && !ev.value) || !mat.value || !fecha.value) return;
+      var r = ticket ? await sb.rpc('semaforo_ticket', { p_material: mat.value, p_fecha: fecha.value })
+        : await sb.rpc('semaforo_previo', { p_evento: ev.value, p_material: mat.value, p_fecha: fecha.value });
       if (v !== n) return;
       var x = r.data && r.data[0];
-      if (x) previo.replaceChildren(marca(x.semaforo), el('p', { class: 'muted', text: explica(x, mat.value) }));
+      if (x) previo.replaceChildren(marca(x.semaforo), el('p', { class: 'muted', text: explica(x) }));
     }
     var etqFecha = el('label', { text: 'Fecha en que lo necesitas' }, fecha);
     ev.onchange = mat.onchange = function () { limites(); revisar(); };
     fecha.onchange = revisar;
     if (eventoId) ev.value = eventoId;
+    var caminos = el('div', { class: 'caminos', role: 'group', 'aria-label': 'Tipo de solicitud' });
+    [['evento', 'Para un evento', 'Ligada a un evento aprobado'], ['ticket', 'Sin evento', 'Ticket de apoyo a Diseño']].forEach(function (c) {
+      caminos.appendChild(el('button', { type: 'button', class: 'btn camino' + (camino === c[0] ? ' on' : ''), 'aria-pressed': String(camino === c[0]), onclick: function () { solicitar(null, c[0]); } },
+        el('strong', { text: c[1] }), el('span', { text: c[2] })));
+    });
+    var campos = ticket
+      ? [el('label', { class: 'full', text: 'Asunto' }, titulo), el('label', { text: 'Tu área' }, area), el('label', { text: '¿Qué necesitas?' }, mat), etqFecha]
+      : [el('label', { class: 'full', text: 'Evento' }, ev), el('label', { text: '¿Qué necesitas?' }, mat), etqFecha];
+    campos.push(el('label', { class: 'full', text: 'Detalle de la solicitud' }, detalle));
     var form = el('form', { onsubmit: async function (x) {
       x.preventDefault(); error.textContent = ''; enviar.disabled = true;
       try {
-        ok(await sb.from('solicitudes').insert({ evento_id: ev.value, material: mat.value, fecha_requerida: fecha.value, detalle: detalle.value.trim() }));
-        var id = ev.value, que = nombreMaterial(mat.value);
-        dlg.close(); await refrescar('Solicitud enviada: ' + que + '.');
-        abrir(el('h2', { text: 'Solicitud enviada' }), el('p', { text: que + ' quedó registrada. Puedes dar seguimiento en «Solicitudes».' }),
-          el('div', { class: 'actions' }, el('button', { type: 'button', text: 'Pedir algo más para este evento', onclick: function () { solicitar(id); } })));
+        var fila = ticket ? { titulo: titulo.value.trim(), evento_area: area.value } : { evento_id: ev.value };
+        fila.material = mat.value; fila.fecha_requerida = fecha.value; fila.detalle = detalle.value.trim();
+        ok(await sb.from('solicitudes').insert(fila));
+        var que = nombreMaterial(mat.value);
+        dlg.close(); actual = 'solicitudes'; await refrescar('Solicitud enviada: ' + que + '.');
       } catch (z) { error.textContent = z.message; enviar.disabled = false; }
-    } },
-      el('div', { class: 'grid' }, el('label', { class: 'full', text: 'Evento' }, ev), el('label', { text: '¿Qué necesitas?' }, mat), etqFecha, el('label', { class: 'full', text: 'Detalle de la solicitud' }, detalle)),
-      previo, error, el('div', { class: 'actions' }, enviar));
-    abrir(el('div', { class: 'card' }, el('h2', { text: 'Solicitar apoyo a Diseño y Comunicación' }), form));
-    limites(); revisar();
+    } }, el('div', { class: 'grid' }, ...campos), previo, error, el('div', { class: 'actions' }, enviar));
+    if (!ticket && !LISTOS.length) form = el('p', { class: 'muted', text: 'No tienes eventos aprobados. Usa «Sin evento» o registra primero tu evento.' });
+    abrir(el('div', { class: 'card' }, el('h2', { text: 'Crear solicitud' }), caminos, form));
+    if (ticket || LISTOS.length) { limites(); revisar(); }
   }
-  function botonSolicitar(id) { return el('button', { type: 'button', text: 'Solicitar apoyo', onclick: function (x) { x.stopPropagation(); solicitar(id); } }); }
+  function botonSolicitar(id) { return el('button', { type: 'button', text: 'Solicitar apoyo', onclick: function (x) { x.stopPropagation(); solicitar(id, 'evento'); } }); }
+  function folioDe(s) { return 'SOL-' + String(s.folio).padStart(4, '0'); }
+  function asuntoDe(s) { return s.evento_nombre || s.titulo || '[DATO]'; }
+  function origenDe(s) { return s.evento_id ? s.evento_nombre + ' (' + f(s.evento_inicio) + ')' : 'Sin evento · ' + (s.titulo || ''); }
 
   // Reporte de solicitudes por rango de fechas de envío (Excel y PDF)
   var REP = { desde: '', hasta: '' };
   var COLORES = ['verde', 'amarillo', 'rojo'];
   var CORTO = { verde: 'Verde', amarillo: 'Amarillo', rojo: 'Rojo' };
   function diaMx(t) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(t)); }
-  function folioDe(s) { return 'SOL-' + String(s.folio).padStart(4, '0'); }
   function porciento(n, t) { return t ? Math.round(n * 100 / t) + '%' : '0%'; }
   function entregaDe(s) { return s.entregada_en ? (diaMx(s.entregada_en) <= s.fecha_requerida ? 'A tiempo' : 'Después de la fecha') : ''; }
   function armaReporte(todas, area) {
@@ -998,8 +1037,8 @@ table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{bor
       material: agrupa('Tipo de solicitud', function (s) { return nombreMaterial(s.material); }),
       estado: agrupa('Estado', function (s) { return ESTADOS_SOL[s.estado] || s.estado; }),
       entrega: 'Entregadas: ' + entregadas.length + ' · A tiempo: ' + entregadas.filter(function (s) { return entregaDe(s) === 'A tiempo'; }).length + ' · Después de la fecha: ' + entregadas.filter(function (s) { return entregaDe(s) !== 'A tiempo'; }).length,
-      detalle: [['Folio', 'Enviada', 'Semáforo', 'Tipo', 'Evento', 'Área', 'Fecha del evento', 'Se necesita', 'Días de anticipación', 'Días recomendados', 'Estado', 'Entregada', 'Entrega', 'Solicita', 'Detalle', 'Comentario']].concat(l.map(function (s) {
-        return [folioDe(s), { d: diaMx(s.creado_en) }, CORTO[s.semaforo], nombreMaterial(s.material), s.evento_nombre, s.evento_area || '', { d: s.evento_inicio }, { d: s.fecha_requerida }, s.dias_anticipacion, s.anticipacion_recomendada, ESTADOS_SOL[s.estado] || s.estado, s.entregada_en ? { d: diaMx(s.entregada_en) } : '', entregaDe(s), s.solicitante_nombre || s.solicitante_correo || '', s.detalle, s.comentario_admin || ''];
+      detalle: [['Folio', 'Enviada', 'Semáforo', 'Tipo', 'Evento', 'Área', 'Fecha del evento', 'Atiende', 'Cambios', 'Se necesita', 'Días de anticipación', 'Días recomendados', 'Estado', 'Entregada', 'Entrega', 'Solicita', 'Detalle', 'Comentario']].concat(l.map(function (s) {
+        return [folioDe(s), { d: diaMx(s.creado_en) }, CORTO[s.semaforo], nombreMaterial(s.material), s.evento_id ? s.evento_nombre : 'Sin evento: ' + (s.titulo || ''), s.evento_area || '', s.evento_inicio ? { d: s.evento_inicio } : '', s.asignado_a || '', s.cambios, { d: s.fecha_requerida }, s.dias_anticipacion, s.anticipacion_recomendada, ESTADOS_SOL[s.estado] || s.estado, s.entregada_en ? { d: diaMx(s.entregada_en) } : '', entregaDe(s), s.solicitante_nombre || s.solicitante_correo || '', s.detalle, s.comentario_admin || ''];
       }))
     };
   }
@@ -1045,7 +1084,7 @@ table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{bor
       ['xl/_rels/workbook.xml.rels', cab + '<Relationships xmlns="' + m + 'package/2006/relationships"><Relationship Id="rId1" Type="' + m + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + m + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="' + m + 'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
       ['xl/styles.xml', cab + '<styleSheet xmlns="' + m + 'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="14" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
       ['xl/worksheets/sheet1.xml', hoja(resumen, [32, 14, 14, 10, 10], negritas)],
-      ['xl/worksheets/sheet2.xml', hoja(R.detalle, [11, 12, 11, 20, 28, 20, 16, 13, 20, 18, 13, 12, 20, 24, 50, 30], [0])]
+      ['xl/worksheets/sheet2.xml', hoja(R.detalle, [11, 12, 11, 20, 28, 20, 16, 11, 10, 13, 20, 18, 20, 12, 20, 24, 50, 30], [0])]
     ]);
   }
   function descargar(blob, nombre) {
@@ -1089,55 +1128,246 @@ table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{bor
     return { nodo: d, calcula: calcula };
   }
 
+  // Lista de solicitudes
   async function vistaSolicitudes(v) {
     var todas = ok(await sb.from('solicitudes').select('*').order('creado_en', { ascending: false }));
-    if (!admin) {
-      if (LISTOS.length) v.appendChild(el('div', { class: 'actions' }, el('button', { type: 'button', text: 'Nueva solicitud', onclick: function () { solicitar(); } })));
-      else v.appendChild(el('div', { class: 'card', text: 'Podrás solicitar apoyo cuando tengas un evento aprobado, ya sea que lo hayas registrado o que figures como responsable.' }));
-    }
+    if (puedeTicket()) v.appendChild(el('div', { class: 'actions crear' }, el('button', { type: 'button', text: '+ Crear solicitud', onclick: function () { solicitar(); } })));
+    else v.appendChild(el('div', { class: 'card', text: 'Tu cuenta aún no está activa. Diseño y Comunicación la activará para que puedas crear solicitudes.' }));
     var resumen = el('div', { class: 'resumen' });
-    ['verde', 'amarillo', 'rojo'].forEach(function (c) {
+    COLORES.forEach(function (c) {
       var n = todas.filter(function (s) { return s.semaforo === c; }).length;
       resumen.appendChild(el('button', { type: 'button', class: 'btn res res-' + c + (FIL.color === c ? ' on' : ''), 'aria-pressed': String(FIL.color === c), onclick: function () { FIL.color = FIL.color === c ? '' : c; pintar(); } },
         el('strong', { text: String(n) }), marca(c)));
     });
     v.appendChild(resumen);
     var lista = el('div');
-    var est = opciones(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; }), 'Todos'); est.value = FIL.estado;
-    est.onchange = function () { FIL.estado = est.value; pinta(); };
-    var barra = el('div', { class: 'barra' }, el('label', { text: 'Estado de la solicitud' }, est));
-    if (admin) {
-      var area = opciones(AREAS.map(function (a) { return [a, a]; }), 'Todas'); area.value = FIL.area;
-      area.onchange = function () { FIL.area = area.value; pinta(); rep.calcula(); };
-      barra.appendChild(el('label', { text: 'Área' }, area));
+    var barra = el('div', { class: 'barra filtros' });
+    function filtro(etq, clave, ops, vacio) {
+      var s = opciones(ops, vacio); s.value = FIL[clave];
+      s.onchange = function () { FIL[clave] = s.value; pinta(); if (rep) rep.calcula(); };
+      barra.appendChild(el('label', { text: etq }, s));
     }
-    var rep = admin ? seccionReporte(todas) : null;
+    var rep = null;
+    filtro('Camino', 'origen', [['evento', 'Con evento'], ['ticket', 'Sin evento (ticket)']], 'Todos');
+    filtro('Estado', 'estado', [['abiertas', 'Abiertas']].concat(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; })), 'Todos');
+    if (admin) { filtro('Área', 'area', pares(AREAS), 'Todas'); filtro('Atiende', 'atiende', pares(DISENADORES).concat([['nadie', 'Sin asignar']]), 'Todos'); }
+    if (FIL.cambios) barra.appendChild(el('button', { type: 'button', class: 'ghost', text: 'Quitar filtro «con cambios»', onclick: function () { FIL.cambios = false; pintar(); } }));
+    rep = admin ? seccionReporte(todas) : null;
     v.appendChild(barra); if (rep) v.appendChild(rep.nodo); v.appendChild(lista);
     function pinta() {
       lista.replaceChildren();
-      var ver = todas.filter(function (s) { return (!FIL.color || s.semaforo === FIL.color) && (!FIL.estado || s.estado === FIL.estado) && (!admin || !FIL.area || s.evento_area === FIL.area); });
+      var ver = todas.filter(function (s) {
+        return (!FIL.color || s.semaforo === FIL.color)
+          && (!FIL.estado || (FIL.estado === 'abiertas' ? CERRADOS.indexOf(s.estado) < 0 : s.estado === FIL.estado))
+          && (!FIL.origen || (FIL.origen === 'evento') === !!s.evento_id)
+          && (!FIL.cambios || s.cambios > 0)
+          && (!admin || !FIL.area || s.evento_area === FIL.area)
+          && (!admin || !FIL.atiende || (FIL.atiende === 'nadie' ? !s.asignado_a : s.asignado_a === FIL.atiende));
+      });
       if (!ver.length) lista.appendChild(el('p', { class: 'muted', text: todas.length ? 'No hay solicitudes con estos filtros.' : 'Todavía no hay solicitudes.' }));
       ver.forEach(function (s) {
-        var c = el('article', { class: 'card sol sol-' + s.semaforo },
+        var abre = function () { detalleSolicitud(s.id); };
+        lista.appendChild(el('article', { class: 'card sol sol-' + s.semaforo, onclick: abre },
           el('div', { class: 'sol-top' }, marca(s.semaforo), el('span', { class: 'pill ' + s.estado, text: ESTADOS_SOL[s.estado] || s.estado })),
-          el('h3', { text: 'SOL-' + String(s.folio).padStart(4, '0') + ' · ' + nombreMaterial(s.material) }),
-          el('div', { class: 'muted', text: s.evento_nombre + ' (' + f(s.evento_inicio) + ') · ' + (s.evento_area || '') }),
-          el('div', { class: 'muted', text: 'Se necesita: ' + f(s.fecha_requerida) + ' · Enviada: ' + momento(s.creado_en) + ' h · Anticipación: ' + s.dias_anticipacion + ' de ' + s.anticipacion_recomendada + ' días' }),
-          el('div', { class: 'muted', text: 'Solicita: ' + (s.solicitante_nombre || s.solicitante_correo || '[DATO]') + (s.entregada_en ? ' · Entregada: ' + momento(s.entregada_en) + ' h' : '') }),
-          el('p', { class: 'sol-detalle', text: s.detalle }),
-          s.comentario_admin ? el('p', { class: 'muted', text: 'Comentario: ' + s.comentario_admin }) : null);
-        if (admin) {
-          var estado = opciones(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; })); estado.value = s.estado;
-          var nota = el('input', { type: 'text', maxlength: 1000 }); nota.value = s.comentario_admin || '';
-          c.appendChild(el('div', { class: 'barra' }, el('label', { text: 'Cambiar estado' }, estado), el('label', { text: 'Comentario' }, nota),
-            el('button', { type: 'button', class: 'ghost', text: 'Guardar', onclick: async function () {
-              try { ok(await sb.from('solicitudes').update({ estado: estado.value, comentario_admin: nota.value.trim() || null }).eq('id', s.id)); await refrescar('Solicitud actualizada.'); } catch (x) { aviso(x.message, true); }
-            } })));
-        }
-        lista.appendChild(c);
+          el('h3', { text: folioDe(s) + ' · ' + nombreMaterial(s.material) }),
+          el('div', { class: 'muted', text: origenDe(s) + ' · ' + (s.evento_area || '') }),
+          el('div', { class: 'muted', text: 'Se necesita: ' + f(s.fecha_requerida) + ' · Atiende: ' + (s.asignado_a || 'sin asignar') + ' · Cambios: ' + s.cambios }),
+          el('div', { class: 'actions' }, el('button', { type: 'button', class: 'ghost', text: 'Ver seguimiento e historial', onclick: function (x) { x.stopPropagation(); abre(); } }))));
       });
     }
     pinta();
+  }
+
+  // Seguimiento de una solicitud: datos, versiones, correcciones e historial
+  async function detalleSolicitud(id, mensaje) {
+    var s, vs, cs, hs;
+    try {
+      var r = await Promise.all([
+        sb.from('solicitudes').select('*').eq('id', id).single(),
+        sb.from('solicitud_versiones').select('*').eq('solicitud_id', id).order('n', { ascending: false }),
+        sb.from('solicitud_correcciones').select('*').eq('solicitud_id', id).order('creado_en', { ascending: true }),
+        sb.from('solicitud_historial').select('*').eq('solicitud_id', id).order('id', { ascending: false })]);
+      s = ok(r[0]); vs = ok(r[1]); cs = ok(r[2]); hs = ok(r[3]);
+    } catch (e) { aviso(e.message, true); return; }
+    var error = el('p', { role: 'alert', style: 'color:var(--err)' });
+    async function hacer(boton, tarea, msg) {
+      error.textContent = ''; boton.disabled = true;
+      try { await tarea(); await pintar(); await detalleSolicitud(id, msg); }
+      catch (e) { error.textContent = e.message; boton.disabled = false; }
+    }
+    function boton(texto, clase, tarea, msg) {
+      var b = el('button', { type: 'button', class: clase || '', text: texto });
+      b.onclick = function () { hacer(b, tarea, msg); };
+      return b;
+    }
+    function quien(v) { var q = opciones(pares(DISENADORES)); q.value = v || s.asignado_a || DISENADORES[0]; return q; }
+    var cerrada = CERRADOS.indexOf(s.estado) >= 0;
+    var abiertas = cs.filter(function (c) { return !c.atendida_en; });
+    var caja = el('div', { class: 'card seguimiento' },
+      el('div', { class: 'sol-top' }, marca(s.semaforo), el('span', { class: 'pill ' + s.estado, text: ESTADOS_SOL[s.estado] || s.estado })),
+      el('h2', { text: folioDe(s) + ' · ' + nombreMaterial(s.material) }),
+      mensaje ? el('p', { class: 'hecho', role: 'status', text: mensaje }) : null,
+      el('div', { class: 'datos' }, dato(s.evento_id ? 'Evento' : 'Solicitud sin evento', asuntoDe(s)), dato('Área', s.evento_area), dato('Solicita', s.solicitante_nombre || s.solicitante_correo),
+        dato('Atiende', s.asignado_a || 'Sin asignar'), dato('Se necesita', f(s.fecha_requerida)), dato('Enviada', momento(s.creado_en) + ' h'),
+        dato('Anticipación', s.dias_anticipacion + ' de ' + s.anticipacion_recomendada + ' días'), dato('Cambios solicitados', String(s.cambios))),
+      el('p', { class: 'sol-detalle', text: s.detalle }),
+      s.comentario_admin ? el('p', { class: 'muted', text: 'Comentario de Diseño: ' + s.comentario_admin }) : null);
+
+    if (s.estado === 'info_pendiente') {
+      var info = el('textarea', { maxlength: 2000 });
+      caja.appendChild(el('div', { class: 'bloque' }, el('label', { text: 'Enviar la información pendiente' }, info),
+        el('div', { class: 'actions' }, boton('Enviar información', '', async function () { ok(await sb.rpc('responder_informacion', { p_id: id, p_texto: info.value })); }, 'Información enviada.'))));
+    }
+    if (admin) {
+      var estado = opciones(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; })); estado.value = s.estado;
+      var asig = opciones(pares(DISENADORES), 'Sin asignar'); asig.value = s.asignado_a || '';
+      var nota = el('input', { type: 'text', maxlength: 1000 }); nota.value = s.comentario_admin || '';
+      caja.appendChild(el('div', { class: 'bloque' }, el('h3', { text: 'Gestión de Diseño' }),
+        el('div', { class: 'grid' }, el('label', { text: 'Estado' }, estado), el('label', { text: 'Atiende' }, asig), el('label', { class: 'full', text: 'Comentario para quien solicita' }, nota)),
+        el('div', { class: 'actions' }, boton('Guardar', '', async function () {
+          ok(await sb.from('solicitudes').update({ estado: estado.value, asignado_a: asig.value || null, comentario_admin: nota.value.trim() || null }).eq('id', id));
+        }, 'Solicitud actualizada.'))));
+    }
+
+    // Versiones
+    var bv = el('div', { class: 'bloque' }, el('h3', { text: 'Versiones' }));
+    if (!vs.length) bv.appendChild(el('p', { class: 'muted', text: 'Diseño aún no comparte versiones.' }));
+    vs.forEach(function (v, i) {
+      var acc = el('div', { class: 'actions' });
+      if (v.archivo_ruta) acc.appendChild(el('button', { type: 'button', class: 'ghost', text: 'Ver propuesta', onclick: async function () {
+        var w = window.open('', '_blank'); if (w) w.opener = null;
+        var u = await sb.storage.from('versiones').createSignedUrl(v.archivo_ruta, 600);
+        if (u.error || !w) { if (w) w.close(); error.textContent = u.error ? u.error.message : 'Permite las ventanas emergentes para ver el archivo.'; return; }
+        w.location = u.data.signedUrl;
+      } }));
+      if (v.enlace && /^https:\/\//i.test(v.enlace)) acc.appendChild(el('a', { class: 'btn', href: v.enlace, target: '_blank', rel: 'noopener noreferrer', text: 'Abrir enlace' }));
+      bv.appendChild(el('div', { class: 'item' }, el('strong', { text: 'V' + v.n + (i === 0 ? ' · Actual' : '') }),
+        el('div', { class: 'muted', text: momento(v.creado_en) + ' h · ' + v.disenador + (v.archivo_nombre ? ' · ' + v.archivo_nombre : '') + (v.nota ? ' · ' + v.nota : '') }), acc));
+    });
+    if (admin && !cerrada && s.estado !== 'aprobada' && !abiertas.length) {
+      var dis = quien();
+      var archivo = el('input', { type: 'file', accept: '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png' });
+      var enlace = el('input', { type: 'url', maxlength: 500, placeholder: 'https://…' });
+      var vnota = el('input', { type: 'text', maxlength: 200, placeholder: 'Qué cambia en esta versión' });
+      var sig = (vs.length ? vs[0].n : 0) + 1;
+      bv.appendChild(el('div', { class: 'grid' }, el('label', { text: 'Diseñó' }, dis), el('label', { text: 'Archivo PDF, JPG o PNG (máx. 10 MB)' }, archivo),
+        el('label', { text: 'o enlace (opcional)' }, enlace), el('label', { text: 'Nota (opcional)' }, vnota)));
+      bv.appendChild(el('div', { class: 'actions' }, boton('Compartir versión V' + sig, '', async function () {
+        var a = archivo.files[0], url = enlace.value.trim(), ruta = null, nombre = null;
+        if (!a && !url) throw new Error('Adjunta un archivo o pega un enlace.');
+        if (url && !/^https:\/\//i.test(url)) throw new Error('El enlace debe iniciar con https://');
+        if (a) {
+          var tipo = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }[a.type];
+          if (!tipo) throw new Error('Solo se aceptan archivos PDF, JPG o PNG.');
+          if (a.size > 10485760) throw new Error('El archivo supera 10 MB.');
+          ruta = id + '/V' + sig + '-' + Date.now() + '.' + tipo; nombre = a.name.slice(0, 200);
+          ok(await sb.storage.from('versiones').upload(ruta, a, { contentType: a.type }));
+        }
+        ok(await sb.rpc('subir_version', { p_id: id, p_disenador: dis.value, p_ruta: ruta, p_nombre: nombre, p_enlace: url || null, p_nota: vnota.value.trim() || null }));
+      }, 'Versión compartida.')));
+    }
+    if (admin && s.estado === 'en_revision' && vs.length) {
+      var aut = el('input', { type: 'text', maxlength: 80, placeholder: 'Nombre de quien autoriza' });
+      var cual = opciones(vs.map(function (v) { return [String(v.n), 'V' + v.n]; }));
+      bv.appendChild(el('div', { class: 'grid' }, el('label', { text: '¿Quién autorizó?' }, aut), el('label', { text: 'Versión aprobada' }, cual)));
+      bv.appendChild(el('div', { class: 'actions' }, boton('Registrar aprobación final', 'ghost', async function () {
+        ok(await sb.rpc('aprobar_solicitud', { p_id: id, p_version: Number(cual.value), p_autorizo: aut.value }));
+      }, 'Aprobación registrada.')));
+    }
+    caja.appendChild(bv);
+
+    // Correcciones por ronda
+    var bc = el('div', { class: 'bloque' }, el('h3', { text: 'Correcciones' }));
+    if (!cs.length) bc.appendChild(el('p', { class: 'muted', text: 'Sin correcciones registradas.' }));
+    var rondas = [];
+    cs.forEach(function (c) { if (rondas.indexOf(c.ronda) < 0) rondas.push(c.ronda); });
+    rondas.sort(function (a, b) { return b - a; }).forEach(function (n) {
+      var de = cs.filter(function (c) { return c.ronda === n; }), ab = !de[0].atendida_en;
+      var item = el('div', { class: 'item' }, el('strong', { text: 'Ronda ' + n + ' · sobre V' + de[0].version_n + (ab ? ' · Abierta' : ' · Atendida por ' + de[0].atendida_por) }));
+      de.forEach(function (c) { item.appendChild(el('p', { class: 'sol-detalle', text: c.texto })); item.appendChild(el('div', { class: 'muted', text: momento(c.creado_en) + ' h · ' + (c.autor_nombre || '') })); });
+      bc.appendChild(item);
+    });
+    if (vs.length && ['en_revision', 'cambios_solicitados', 'aprobada'].indexOf(s.estado) >= 0) {
+      var txt = el('textarea', { maxlength: 2000, placeholder: 'Qué debe cambiar exactamente' });
+      bc.appendChild(el('label', { text: 'Solicitar correcciones sobre V' + vs[0].n }, txt));
+      bc.appendChild(el('div', { class: 'actions' }, boton('Enviar correcciones', '', async function () {
+        if (!txt.value.trim()) throw new Error('Escribe las correcciones.');
+        ok(await sb.rpc('pedir_correccion', { p_id: id, p_texto: txt.value }));
+      }, 'Correcciones enviadas.')));
+    }
+    if (admin && abiertas.length) {
+      var at = quien();
+      bc.appendChild(el('div', { class: 'actions' }, el('label', { text: 'Quién atiende' }, at), boton('Atender correcciones', 'ghost', async function () {
+        ok(await sb.rpc('atender_correcciones', { p_id: id, p_disenador: at.value }));
+      }, 'Correcciones en atención.')));
+    }
+    caja.appendChild(bc);
+
+    var bh = el('div', { class: 'bloque' }, el('h3', { text: 'Historial' }));
+    var ol = el('ol', { class: 'hist-sol' });
+    hs.forEach(function (h) {
+      ol.appendChild(el('li', {}, el('strong', { text: h.accion }), h.nota ? el('div', { class: 'sol-detalle', text: h.nota }) : null,
+        el('div', { class: 'muted', text: momento(h.creado_en) + ' h · ' + (h.actor_nombre || '') })));
+    });
+    bh.appendChild(ol); caja.appendChild(bh); caja.appendChild(error);
+    abrir(caja);
+  }
+
+  // Tablero de seguimiento (administradores)
+  var TAB = { desde: '', hasta: '' };
+  async function vistaTablero(v) {
+    var todas = ok(await sb.from('solicitudes').select('*'));
+    var salida = el('div');
+    function fecha(etq, clave) { var i = el('input', { type: 'date' }); i.value = TAB[clave]; i.onchange = function () { TAB[clave] = i.value; calcula(); }; return el('label', { text: etq }, i); }
+    v.appendChild(el('div', { class: 'barra filtros' }, fecha('Enviadas desde', 'desde'), fecha('Hasta', 'hasta')));
+    v.appendChild(salida);
+    function ir(cambios) {
+      FIL = Object.assign({ color: '', estado: '', area: '', origen: '', atiende: '', cambios: false }, cambios);
+      actual = 'solicitudes'; aviso(''); pintar();
+    }
+    function kpi(n, etq, nota, clase, filtro) {
+      return el('button', { type: 'button', class: 'btn tkpi ' + (clase || ''), onclick: function () { ir(filtro || {}); } },
+        el('strong', { text: String(n) }), el('span', { text: etq }), el('small', { text: nota || '' }));
+    }
+    function calcula() {
+      var l = todas.filter(function (s) { var d = diaMx(s.creado_en); return (!TAB.desde || d >= TAB.desde) && (!TAB.hasta || d <= TAB.hasta); });
+      function n(fn) { return l.filter(fn).length; }
+      var abiertas = l.filter(function (s) { return CERRADOS.indexOf(s.estado) < 0; });
+      var vencidas = abiertas.filter(function (s) { return s.fecha_requerida < hoy() && s.estado !== 'aprobada'; }).length;
+      var entregadas = l.filter(function (s) { return s.entregada_en; });
+      var aTiempo = entregadas.filter(function (s) { return diaMx(s.entregada_en) <= s.fecha_requerida; }).length;
+      var cambios = l.reduce(function (a, s) { return a + s.cambios; }, 0), conCambios = n(function (s) { return s.cambios > 0; });
+      var nota = TAB.desde || TAB.hasta ? 'En el periodo' : 'Todas';
+      var filtrado = !!(TAB.desde || TAB.hasta);
+      var semaforos = el('div', { class: 'tkpis' });
+      COLORES.forEach(function (c) { var k = n(function (s) { return s.semaforo === c; }); semaforos.appendChild(kpi(k, SEMAFORO[c], porciento(k, l.length) + ' del total', 'k-' + c, { color: c })); });
+      var generales = el('div', { class: 'tkpis' },
+        kpi(l.length, 'Solicitudes', nota + ' · ' + n(function (s) { return s.evento_id; }) + ' con evento, ' + n(function (s) { return !s.evento_id; }) + ' tickets'),
+        kpi(abiertas.length, 'Abiertas', vencidas + ' con fecha vencida', '', { estado: 'abiertas' }),
+        kpi(cambios, 'Cambios solicitados', conCambios + (conCambios === 1 ? ' solicitud con cambios' : ' solicitudes con cambios'), '', { cambios: true }),
+        kpi(entregadas.length, 'Entregadas', aTiempo + ' a tiempo, ' + (entregadas.length - aTiempo) + ' después', '', { estado: 'entregada' }));
+      function barras(titulo, clave) {
+        var m = {}; l.forEach(function (s) { var k = clave(s); (m[k] = m[k] || { verde: 0, amarillo: 0, rojo: 0, t: 0, c: 0 }); m[k][s.semaforo]++; m[k].t++; m[k].c += s.cambios; });
+        var max = Math.max.apply(null, Object.keys(m).map(function (k) { return m[k].t; }).concat(1));
+        var c = el('div', { class: 'card tabla-barras' }, el('h2', { text: titulo }));
+        Object.keys(m).sort(function (a, b) { return m[b].t - m[a].t; }).forEach(function (k) {
+          var x = m[k], barra = el('div', { class: 'tbar', role: 'img', 'aria-label': x.verde + ' verde, ' + x.amarillo + ' amarillo, ' + x.rojo + ' rojo' });
+          COLORES.forEach(function (col) { if (x[col]) barra.appendChild(el('i', { class: 'b-' + col, style: 'width:' + (x[col] * 100 / max) + '%' })); });
+          c.appendChild(el('div', { class: 'tfila' }, el('span', { text: k }), barra, el('small', { text: x.t + ' · V ' + x.verde + ' · A ' + x.amarillo + ' · R ' + x.rojo + ' · cambios ' + x.c })));
+        });
+        if (!l.length) c.appendChild(el('p', { class: 'muted', text: 'Sin solicitudes.' }));
+        return c;
+      }
+      var top = l.filter(function (s) { return s.cambios > 0; }).sort(function (a, b) { return b.cambios - a.cambios; }).slice(0, 5);
+      var ct = el('div', { class: 'card' }, el('h2', { text: 'Con más cambios' }));
+      if (!top.length) ct.appendChild(el('p', { class: 'muted', text: 'Ninguna solicitud tiene cambios.' }));
+      top.forEach(function (s) { ct.appendChild(el('button', { type: 'button', class: 'btn fila-top', text: folioDe(s) + ' · ' + asuntoDe(s) + ' — ' + s.cambios, onclick: function () { detalleSolicitud(s.id); } })); });
+      salida.replaceChildren(semaforos, generales,
+        el('p', { class: 'muted', text: 'Toca un indicador para ver esas solicitudes' + (filtrado ? ' (la lista las muestra de todas las fechas).' : '.') }),
+        el('div', { class: 'tgrid2' }, barras('Por estado', function (s) { return ESTADOS_SOL[s.estado] || s.estado; }), barras('Por quién atiende', function (s) { return s.asignado_a || 'Sin asignar'; }),
+          barras('Por área', function (s) { return s.evento_area || '[DATO]'; }), barras('Por tipo', function (s) { return nombreMaterial(s.material); })), ct);
+    }
+    calcula();
   }
 
   // Detalle del evento
@@ -1319,6 +1549,7 @@ table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{bor
   var vistas = {
     calendario: calendario,
     solicitudes: vistaSolicitudes,
+    tablero: vistaTablero,
     entrar: async function (v) {
       v.appendChild(formulario('Iniciar sesión', [campo('Correo', 'correo', 'email', { required: '' }), campo('Contraseña', 'clave', 'password', { required: '', autocomplete: 'current-password' })], 'Entrar', async function (d) {
         var r = await sb.auth.signInWithPassword({ email: d.correo, password: d.clave });
@@ -1429,18 +1660,18 @@ table.rep{border-collapse:collapse;width:100%;font-size:13px}.rep th,.rep td{bor
 
   function secciones() {
     if (!yo) return [['calendario','Calendario'],['entrar','Entrar o crear cuenta']];
-    if (admin) return [['calendario','Calendario'],['eventos','Autorizar y editar'],['solicitudes','Solicitudes'],['registrar','Agregar evento'],['cuentas','Usuarios']];
+    if (admin) return [['calendario','Calendario'],['eventos','Autorizar y editar'],['solicitudes','Solicitudes'],['tablero','Tablero'],['registrar','Agregar evento'],['cuentas','Usuarios']];
     return [['calendario','Calendario'],['registrar','Registrar evento'],['mios','Mis eventos'],['solicitudes','Solicitudes']];
   }
   var turno = 0;
-  var SUBTITULOS = { solicitudes: 'Apoyo de Diseño y Comunicación para eventos aprobados.', calendario: 'Eventos del Club.', eventos: 'Revisa, autoriza y actualiza las solicitudes.', registrar: 'Completa los datos del evento.', mios: 'Seguimiento de los eventos que registraste.', cuentas: 'Cuentas de la plataforma.', entrar: 'Accede para registrar eventos.' };
+  var SUBTITULOS = { solicitudes: 'Apoyo de Diseño y Comunicación: para un evento o como ticket.', tablero: 'Seguimiento de las solicitudes a Diseño.', calendario: 'Eventos del Club.', eventos: 'Revisa, autoriza y actualiza las solicitudes.', registrar: 'Completa los datos del evento.', mios: 'Seguimiento de los eventos que registraste.', cuentas: 'Cuentas de la plataforma.', entrar: 'Accede para registrar eventos.' };
   async function pintar() {
     var n = ++turno, caja = el('div');
     [['menu', 'nav-item'], ['abajo', 'bn-item']].forEach(function (z) {
       var menu = $(z[0]);
       menu.replaceChildren.apply(menu, secciones().map(function (s) {
         var b = el('button', { type: 'button', class: z[1] + (s[0] === actual ? ' active' : ''), 'aria-pressed': String(s[0] === actual), onclick: function () { actual = s[0]; aviso(''); pintar(); } });
-        b.innerHTML = ICONOS[s[0]] || (s[0] === 'solicitudes' ? ICONOS.registrar : '') || '';
+        b.innerHTML = ICONOS[s[0]] || (s[0] === 'solicitudes' || s[0] === 'tablero' ? ICONOS.registrar : '') || '';
         b.appendChild(el('span', { text: s[1] }));
         return b;
       }));
