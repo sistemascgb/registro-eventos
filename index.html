@@ -777,6 +777,22 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
  #imprime .rep-caja{overflow:visible}#imprime table.rep{font-size:10px}#imprime tr{break-inside:avoid}
  #imprime th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+.sem-card{position:relative;overflow:hidden;padding:16px 18px 16px 22px;height:auto;white-space:normal;gap:8px;text-align:left;align-items:stretch}
+.sem-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c)}
+.sem-card .sc-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+.sem-card .sc-num{font-size:34px;line-height:1;font-weight:700;color:var(--ink)}
+.sem-card .sc-pct{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--c-soft);color:var(--ink)}
+.sem-card .sc-name{font-size:13.5px;font-weight:700;color:var(--ink)}
+.sem-card .sc-phrase{font-size:12.5px;color:var(--ink-3);font-weight:500;line-height:1.4}
+.sem-card .sc-bar{display:block;width:100%;height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.sem-card .sc-bar i{display:block;height:100%;background:var(--c)}
+.sc-verde{--c:#1f8a4c;--c-soft:rgba(31,138,76,.16)}
+.sc-amarillo{--c:#e7b416;--c-soft:rgba(231,180,22,.22)}
+.sc-rojo{--c:#c8372d;--c-soft:rgba(200,55,45,.16)}
+.sla-lista{display:grid;gap:14px}
+.sla-fila{display:grid;grid-template-columns:minmax(130px,1.1fr) 120px minmax(180px,1.5fr) 150px 120px;gap:12px;align-items:start;border-top:1px solid var(--line);padding-top:12px}
+.sla-fila > strong{padding-top:8px}
+@media(max-width:900px){.sla-fila{grid-template-columns:1fr 1fr}.sla-fila > strong{grid-column:1/-1;padding-top:0}}
 </style>
 </head>
 <body>
@@ -785,7 +801,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B5</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B7</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -1329,6 +1345,14 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       return el('button', { type: 'button', class: 'btn tkpi ' + (clase || ''), onclick: function () { ir(filtro || {}); } },
         el('strong', { text: String(n) }), el('span', { text: etq }), el('small', { text: nota || '' }));
     }
+    var FRASES = { verde: 'Pedida con la anticipación recomendada', amarillo: 'Pedida fuera de tiempo; la producción todavía alcanza', rojo: 'Pedida muy fuera de tiempo; la producción no alcanza' };
+    function semCard(c, k, total) {
+      return el('button', { type: 'button', class: 'btn tkpi sem-card sc-' + c, onclick: function () { ir({ color: c }); } },
+        el('span', { class: 'sc-top' }, el('strong', { class: 'sc-num', text: String(k) }), el('span', { class: 'sc-pct', text: porciento(k, total) + ' del total' })),
+        el('span', { class: 'sc-name', text: SEMAFORO[c] }),
+        el('span', { class: 'sc-phrase', text: FRASES[c] }),
+        el('span', { class: 'sc-bar' }, el('i', { style: 'width:' + (total ? Math.round(k * 100 / total) : 0) + '%' })));
+    }
     function calcula() {
       var l = todas.filter(function (s) { var d = diaMx(s.creado_en); return (!TAB.desde || d >= TAB.desde) && (!TAB.hasta || d <= TAB.hasta); });
       function n(fn) { return l.filter(fn).length; }
@@ -1340,7 +1364,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       var nota = TAB.desde || TAB.hasta ? 'En el periodo' : 'Todas';
       var filtrado = !!(TAB.desde || TAB.hasta);
       var semaforos = el('div', { class: 'tkpis' });
-      COLORES.forEach(function (c) { var k = n(function (s) { return s.semaforo === c; }); semaforos.appendChild(kpi(k, SEMAFORO[c], porciento(k, l.length) + ' del total', 'k-' + c, { color: c })); });
+      COLORES.forEach(function (c) { var k = n(function (s) { return s.semaforo === c; }); semaforos.appendChild(semCard(c, k, l.length)); });
       var generales = el('div', { class: 'tkpis' },
         kpi(l.length, 'Solicitudes', nota + ' · ' + n(function (s) { return s.evento_id; }) + ' con evento, ' + n(function (s) { return !s.evento_id; }) + ' tickets'),
         kpi(abiertas.length, 'Abiertas', vencidas + ' con fecha vencida', '', { estado: 'abiertas' }),
@@ -1368,6 +1392,59 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
           barras('Por área', function (s) { return s.evento_area || '[DATO]'; }), barras('Por tipo', function (s) { return nombreMaterial(s.material); })), ct);
     }
     calcula();
+  }
+
+  // Configuración (administradores): recordatorios y plazos
+  async function vistaConfiguracion(v) {
+    var c = ok(await sb.rpc('config_obtener'));
+    var dias = el('input', { type: 'text' }); dias.value = (c.recordatorios_dias || []).join(', ');
+    var umbral = el('input', { type: 'number', min: '1', max: '30' }); umbral.value = c.umbral_amarillo_dias;
+    function sel(lista) {
+      var s = document.createElement('select');
+      lista.forEach(function (x) { s.appendChild(new Option(x[1], x[0])); });
+      return s;
+    }
+    var filas = (c.materiales || []).map(function (m) {
+      var ant = el('input', { type: 'number', min: '1', max: '365' }); ant.value = m.anticipacion;
+      var pt = el('textarea', { rows: '2' }); pt.value = Object.keys(m.por_tipo || {}).map(function (k) { return k + ': ' + m.por_tipo[k]; }).join('\n');
+      var uni = sel([['', 'Sin límite'], ['horas_habiles', 'Horas hábiles'], ['dias_habiles', 'Días hábiles']]); uni.value = m.limite_unidad || '';
+      var val = el('input', { type: 'number', min: '1', max: '500' }); val.value = m.limite_valor == null ? '' : m.limite_valor;
+      return { mat: m.material, etq: m.etiqueta, ant: ant, pt: pt, uni: uni, val: val };
+    });
+    var lista = el('div', { class: 'sla-lista' });
+    filas.forEach(function (f) {
+      lista.appendChild(el('div', { class: 'sla-fila' }, el('strong', { text: f.etq }),
+        el('label', { text: 'Anticipación (días)' }, f.ant),
+        el('label', { text: 'Por tipo (una línea cada uno: Tipo: días)' }, f.pt),
+        el('label', { text: 'Límite' }, f.uni),
+        el('label', { text: 'Valor del límite' }, f.val)));
+    });
+    var guardar = el('button', { type: 'button', class: 'btn primary', text: 'Guardar configuración', onclick: async function () {
+      try {
+        var payload = {
+          recordatorios_dias: dias.value.split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; }).map(Number),
+          umbral_amarillo_dias: Number(umbral.value),
+          materiales: filas.map(function (f) {
+            var pt = {};
+            f.pt.value.split('\n').forEach(function (linea) {
+              var j = linea.indexOf(':');
+              if (j > 0 && linea.slice(0, j).trim()) pt[linea.slice(0, j).trim()] = Number(linea.slice(j + 1).trim());
+            });
+            return { material: f.mat, anticipacion: Number(f.ant.value), por_tipo: pt,
+              limite_unidad: f.uni.value || null, limite_valor: f.uni.value ? Number(f.val.value) : null };
+          })
+        };
+        ok(await sb.rpc('config_guardar', { p: payload }));
+        await refrescar('Configuración guardada. Aplica a solicitudes nuevas y recordatorios futuros.');
+      } catch (x) { aviso(x.message, true); }
+    } });
+    v.appendChild(el('div', { class: 'card' }, el('h2', { text: 'Recordatorios' }),
+      el('p', { class: 'muted', text: 'Días antes del evento en que se envía un aviso.' }),
+      el('label', { text: 'Días (separados por coma)' }, dias),
+      el('label', { text: 'Umbral del amarillo (días)' }, umbral)));
+    v.appendChild(el('div', { class: 'card' }, el('h2', { text: 'Plazos por material' }),
+      el('p', { class: 'muted', text: 'Anticipación recomendada, excepciones por tipo de evento y límite de producción.' }), lista));
+    v.appendChild(el('div', { class: 'barra' }, guardar));
   }
 
   // Detalle del evento
@@ -1550,6 +1627,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     calendario: calendario,
     solicitudes: vistaSolicitudes,
     tablero: vistaTablero,
+    configuracion: vistaConfiguracion,
     entrar: async function (v) {
       v.appendChild(formulario('Iniciar sesión', [campo('Correo', 'correo', 'email', { required: '' }), campo('Contraseña', 'clave', 'password', { required: '', autocomplete: 'current-password' })], 'Entrar', async function (d) {
         var r = await sb.auth.signInWithPassword({ email: d.correo, password: d.clave });
@@ -1660,18 +1738,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
   function secciones() {
     if (!yo) return [['calendario','Calendario'],['entrar','Entrar o crear cuenta']];
-    if (admin) return [['calendario','Calendario'],['eventos','Autorizar y editar'],['solicitudes','Solicitudes'],['tablero','Tablero'],['registrar','Agregar evento'],['cuentas','Usuarios']];
+    if (admin) return [['calendario','Calendario'],['eventos','Autorizar y editar'],['solicitudes','Solicitudes'],['tablero','Tablero'],['registrar','Agregar evento'],['configuracion','Configuración'],['cuentas','Usuarios']];
     return [['calendario','Calendario'],['registrar','Registrar evento'],['mios','Mis eventos'],['solicitudes','Solicitudes']];
   }
   var turno = 0;
-  var SUBTITULOS = { solicitudes: 'Apoyo de Diseño y Comunicación: para un evento o como ticket.', tablero: 'Seguimiento de las solicitudes a Diseño.', calendario: 'Eventos del Club.', eventos: 'Revisa, autoriza y actualiza las solicitudes.', registrar: 'Completa los datos del evento.', mios: 'Seguimiento de los eventos que registraste.', cuentas: 'Cuentas de la plataforma.', entrar: 'Accede para registrar eventos.' };
+  var SUBTITULOS = { configuracion: 'Recordatorios y plazos del semáforo.', solicitudes: 'Apoyo de Diseño y Comunicación: para un evento o como ticket.', tablero: 'Seguimiento de las solicitudes a Diseño.', calendario: 'Eventos del Club.', eventos: 'Revisa, autoriza y actualiza las solicitudes.', registrar: 'Completa los datos del evento.', mios: 'Seguimiento de los eventos que registraste.', cuentas: 'Cuentas de la plataforma.', entrar: 'Accede para registrar eventos.' };
   async function pintar() {
     var n = ++turno, caja = el('div');
     [['menu', 'nav-item'], ['abajo', 'bn-item']].forEach(function (z) {
       var menu = $(z[0]);
       menu.replaceChildren.apply(menu, secciones().map(function (s) {
         var b = el('button', { type: 'button', class: z[1] + (s[0] === actual ? ' active' : ''), 'aria-pressed': String(s[0] === actual), onclick: function () { actual = s[0]; aviso(''); pintar(); } });
-        b.innerHTML = ICONOS[s[0]] || (s[0] === 'solicitudes' || s[0] === 'tablero' ? ICONOS.registrar : '') || '';
+        b.innerHTML = ICONOS[s[0]] || (['solicitudes','tablero','configuracion'].indexOf(s[0]) >= 0 ? ICONOS.registrar : '') || '';
         b.appendChild(el('span', { text: s[1] }));
         return b;
       }));
