@@ -801,7 +801,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B7</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B8</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -1662,7 +1662,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       }));
     },
     mios: async function (v) {
-      var lista = ok(await sb.from('eventos').select('*').eq('solicitante_id', yo.id).order('inicio'));
+      var lista = ok(await sb.from('eventos').select('*').order('inicio'));
       if (!lista.length) v.appendChild(el('p', { class: 'muted', text: 'Todavía no has registrado eventos.' }));
       lista.forEach(function (e) { var c = tarjeta(e, true); if (puede(e.id)) c.appendChild(el('div', { class: 'actions' }, botonSolicitar(e.id))); v.appendChild(c); });
     },
