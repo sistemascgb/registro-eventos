@@ -793,6 +793,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .sla-fila{display:grid;grid-template-columns:minmax(130px,1.1fr) 120px minmax(180px,1.5fr) 150px 120px;gap:12px;align-items:start;border-top:1px solid var(--line);padding-top:12px}
 .sla-fila > strong{padding-top:8px}
 @media(max-width:900px){.sla-fila{grid-template-columns:1fr 1fr}.sla-fila > strong{grid-column:1/-1;padding-top:0}}
+@media(max-width:600px){.top-right{gap:8px}.top-right .quien{display:none}}
 </style>
 </head>
 <body>
@@ -801,13 +802,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B8</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B9</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
       <div class="mob-brand"><div class="logo-mark" id="logo2" aria-hidden="true"></div></div>
       <div class="proto"><i></i>Calendario del Club</div>
-      <div class="top-right"><span class="quien" id="quien"></span><button type="button" class="btn small" id="salir" hidden>Cerrar sesión</button></div>
+      <div class="top-right"><span class="quien" id="quien"></span><button type="button" class="btn small" id="clave" hidden>Cambiar contraseña</button><button type="button" class="btn small" id="salir" hidden>Cerrar sesión</button></div>
     </header>
     <main class="main"><div class="container">
       <div class="page-head">
@@ -1772,11 +1773,27 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     }
     if (destino === 'inicio') actual = !yo && /[?&]registro=1/.test(location.search) ? 'entrar' : 'calendario';
     $('salir').hidden = !yo;
+    $('clave').hidden = !yo;
     $('quien').textContent = yo ? yo.email + (admin ? ' · Administrador' : '') : '';
     await pintar();
   }
   $('salir').addEventListener('click', async function () { await sb.auth.signOut(); actual = 'calendario'; await cargarSesion(); });
   $('compartir').addEventListener('click', compartir);
+  $('clave').addEventListener('click', cambiarClave);
+  function cambiarClave() {
+    var regla = { required: '', minlength: 8, maxlength: 72 };
+    abrir(formulario('Cambiar contraseña', [
+      campo('Contraseña actual', 'actual', 'password', { required: '', autocomplete: 'current-password' }),
+      campo('Contraseña nueva (mínimo 8 caracteres)', 'nueva', 'password', Object.assign({ autocomplete: 'new-password' }, regla)),
+      campo('Repite la contraseña nueva', 'repite', 'password', Object.assign({ autocomplete: 'new-password' }, regla))
+    ], 'Guardar contraseña', async function (d) {
+      if (d.nueva !== d.repite) throw new Error('Las contraseñas nuevas no coinciden.');
+      if (d.nueva === d.actual) throw new Error('La contraseña nueva debe ser distinta de la actual.');
+      if ((await sb.auth.signInWithPassword({ email: yo.email, password: d.actual })).error) throw new Error('La contraseña actual no es correcta.');
+      if ((await sb.auth.updateUser({ password: d.nueva })).error) throw new Error('No se pudo cambiar la contraseña. Prueba con una más larga, con letras y números.');
+      dlg.close(); aviso('Contraseña actualizada. Úsala la próxima vez que entres.');
+    }));
+  }
   $('registrar').addEventListener('click', function () { registrarEn(actual === 'calendario' && CAL.vista === 'mes' && CAL.sel >= hoy() ? CAL.sel : ''); });
   cargarSesion('inicio');
 })();
