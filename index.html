@@ -812,7 +812,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B12</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B13</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -894,6 +894,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   }
   function ok(r) { if (r.error) throw new Error(r.error.message); return r.data; }
   var BASE = location.origin + location.pathname;
+  var MANUAL = 'manual-eventos-bellavista.pdf';
+  function manualUrl() { return sb.storage.from('manuales').getPublicUrl(MANUAL).data.publicUrl; }
   var ENLACE = BASE + '?registro=1';
   var MENSAJE = 'Estimado equipo: para registrar un evento del Club, ingresen a ' + ENLACE + ' y creen su cuenta. Diseño y Comunicación la activará y revisará cada solicitud antes de publicarla en el calendario.';
   var dlg = $('dlg');
@@ -1457,6 +1459,20 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       el('label', { text: 'Umbral del amarillo (días)' }, umbral)));
     v.appendChild(el('div', { class: 'card' }, el('h2', { text: 'Plazos por material' }),
       el('p', { class: 'muted', text: 'Anticipación recomendada, excepciones por tipo de evento y límite de producción.' }), lista));
+    var subirManual = el('input', { type: 'file', accept: 'application/pdf' });
+    v.appendChild(el('div', { class: 'card' }, el('h2', { text: 'Manual de usuario' }),
+      el('p', { class: 'muted', text: 'El PDF que subas reemplaza el manual que consultan y descargan todos los usuarios desde el calendario.' }),
+      el('label', { text: 'Archivo PDF' }, subirManual),
+      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn primary', text: 'Subir manual', onclick: async function () {
+        var f = subirManual.files[0];
+        if (!f) return aviso('Elige un archivo PDF.', true);
+        if (f.type !== 'application/pdf') return aviso('El archivo debe ser PDF.', true);
+        try {
+          ok(await sb.storage.from('manuales').upload(MANUAL, f, { upsert: true, contentType: 'application/pdf', cacheControl: '60' }));
+          subirManual.value = '';
+          aviso('Manual actualizado. Ya lo pueden consultar y descargar los usuarios.');
+        } catch (x) { aviso(x.message, true); }
+      } }))));
     v.appendChild(el('div', { class: 'barra' }, guardar));
   }
 
@@ -1542,8 +1558,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     v.appendChild(el('div', { class: 'card barra' },
       el('div', {}, el('strong', { text: 'Manual de usuario' }), el('div', { class: 'muted', text: 'Guía de Eventos Bellavista en PDF: cómo entrar, registrar eventos y pedir apoyo a Diseño.' })),
       el('div', { class: 'actions', style: 'margin:0' },
-        el('a', { class: 'btn small', href: 'manual-eventos-bellavista.pdf', target: '_blank', rel: 'noopener', text: 'Consultar' }),
-        el('a', { class: 'btn small ghost', href: 'manual-eventos-bellavista.pdf', download: 'Manual de usuario - Eventos Bellavista.pdf', text: 'Descargar PDF' }))));
+        el('a', { class: 'btn small', href: manualUrl(), target: '_blank', rel: 'noopener', text: 'Consultar' }),
+        el('a', { class: 'btn small ghost', href: manualUrl(), download: 'Manual de usuario - Eventos Bellavista.pdf', text: 'Descargar PDF' }))));
     v.appendChild(barra); v.appendChild(cuerpo);
 
     function filtrados() { return todos.filter(function (e) { return (!CAL.area || e.area === CAL.area) && (!CAL.tipo || e.tipo === CAL.tipo) && (!admin || !CAL.estado || e.estado === CAL.estado); }); }
