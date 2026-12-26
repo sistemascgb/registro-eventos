@@ -802,7 +802,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B9</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B10</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -835,6 +835,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     }); });
   })();
   // La clave "publishable" es pública por diseño; los permisos se aplican en la base.
+  var RECUPERA = /[#&]type=recovery/.test(location.hash);
+  var ENLACE_VENCIDO = /[#&]error_code=/.test(location.hash);
   var sb = supabase.createClient('https://xmljtkngzfemqlznwhyl.supabase.co', 'sb_publishable_i0SIpbSvBRP7whItnXpWdQ_HPer3nZq');
   var AREAS = ['Golf','Tenis','Gimnasio','Ludoteca','Albercas','Experiencias','Alimentos y Bebidas','Recursos Humanos','Mantenimiento','Sistemas','Gerencia','Otra'];
   var TIPOS = ['Torneo deportivo','Evento social','Actividad especial','Aviso institucional','Evento interno'];
@@ -1635,6 +1637,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
         if (r.error) throw new Error('No fue posible entrar. Revisa tu correo, contraseña y que hayas confirmado tu cuenta.');
         await cargarSesion('inicio');
       }));
+      v.lastChild.appendChild(el('button', { type: 'button', class: 'ghost', text: 'Olvidé mi contraseña', style: 'margin-top:12px', onclick: olvideClave }));
       v.appendChild(formulario('Crear cuenta para registrar eventos', [
         campo('Nombre completo', 'nombre', 'text', { required: '', maxlength: 120 }), campo('Área', 'area', null, { required: '' }, AREAS),
         campo('Correo', 'correo', 'email', { required: '' }), campo('Contraseña (mínimo 8 caracteres)', 'clave', 'password', { required: '', minlength: 8, autocomplete: 'new-password' })
@@ -1780,6 +1783,26 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   $('salir').addEventListener('click', async function () { await sb.auth.signOut(); actual = 'calendario'; await cargarSesion(); });
   $('compartir').addEventListener('click', compartir);
   $('clave').addEventListener('click', cambiarClave);
+  function olvideClave() {
+    abrir(formulario('Recuperar contraseña', [
+      campo('Correo con el que entras', 'correo', 'email', { required: '', autocomplete: 'email' })
+    ], 'Enviar enlace', async function (d) {
+      var r = await sb.auth.resetPasswordForEmail(d.correo, { redirectTo: BASE });
+      if (r.error) throw new Error('No se pudo enviar el enlace. Espera unos minutos e inténtalo de nuevo.');
+      dlg.close(); aviso('Si el correo tiene una cuenta, recibirás un enlace para crear una contraseña nueva. Revisa también el correo no deseado.');
+    }));
+  }
+  function nuevaClave() {
+    var regla = { required: '', minlength: 8, maxlength: 72, autocomplete: 'new-password' };
+    abrir(formulario('Crea tu contraseña nueva', [
+      campo('Contraseña nueva (mínimo 8 caracteres)', 'nueva', 'password', regla),
+      campo('Repite la contraseña nueva', 'repite', 'password', regla)
+    ], 'Guardar contraseña', async function (d) {
+      if (d.nueva !== d.repite) throw new Error('Las contraseñas no coinciden.');
+      if ((await sb.auth.updateUser({ password: d.nueva })).error) throw new Error('No se pudo guardar. Usa una contraseña distinta a la anterior, con letras y números.');
+      dlg.close(); aviso('Contraseña actualizada. Úsala la próxima vez que entres.');
+    }));
+  }
   function cambiarClave() {
     var regla = { required: '', minlength: 8, maxlength: 72 };
     abrir(formulario('Cambiar contraseña', [
@@ -1795,7 +1818,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     }));
   }
   $('registrar').addEventListener('click', function () { registrarEn(actual === 'calendario' && CAL.vista === 'mes' && CAL.sel >= hoy() ? CAL.sel : ''); });
-  cargarSesion('inicio');
+  cargarSesion('inicio').then(function () {
+    if (RECUPERA && yo) nuevaClave();
+    else if (ENLACE_VENCIDO) aviso('El enlace ya venció o ya se usó. Pide uno nuevo desde «Entrar o crear cuenta».', true);
+  });
 })();
 </script>
 </body>
