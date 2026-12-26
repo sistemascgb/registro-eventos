@@ -812,7 +812,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B11</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B12</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -1539,6 +1539,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     if (!yo) v.appendChild(el('div', { class: 'card barra' },
       el('div', {}, el('strong', { text: 'Modo consulta' }), el('div', { class: 'muted', text: 'Para registrar eventos, inicia sesión o crea tu cuenta.' })),
       el('button', { type: 'button', text: 'Iniciar sesión', onclick: function () { actual = 'entrar'; aviso(''); pintar(); } })));
+    v.appendChild(el('div', { class: 'card barra' },
+      el('div', {}, el('strong', { text: 'Manual de usuario' }), el('div', { class: 'muted', text: 'Guía de Eventos Bellavista en PDF: cómo entrar, registrar eventos y pedir apoyo a Diseño.' })),
+      el('div', { class: 'actions', style: 'margin:0' },
+        el('a', { class: 'btn small', href: 'manual-eventos-bellavista.pdf', target: '_blank', rel: 'noopener', text: 'Consultar' }),
+        el('a', { class: 'btn small ghost', href: 'manual-eventos-bellavista.pdf', download: 'Manual de usuario - Eventos Bellavista.pdf', text: 'Descargar PDF' }))));
     v.appendChild(barra); v.appendChild(cuerpo);
 
     function filtrados() { return todos.filter(function (e) { return (!CAL.area || e.area === CAL.area) && (!CAL.tipo || e.tipo === CAL.tipo) && (!admin || !CAL.estado || e.estado === CAL.estado); }); }
