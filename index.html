@@ -863,7 +863,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B20</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B21</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -1734,7 +1734,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       el('button', { type: 'button', text: 'Iniciar sesión', onclick: function () { actual = 'entrar'; aviso(''); pintar(); } })));
     v.appendChild(barra); v.appendChild(cuerpo);
 
-    function filtrados() { return todos.filter(function (e) { return (!CAL.area || e.area === CAL.area) && (!CAL.tipo || e.tipo === CAL.tipo) && (!admin || !CAL.estado || e.estado === CAL.estado); }); }
+    function filtrados() { return todos.filter(function (e) { return (!CAL.area || e.area === CAL.area) && (!CAL.tipo || e.tipo === CAL.tipo) && (!admin || !CAL.estado || e.estado === CAL.estado) && (!CAL.q || norm(e.nombre + ' ' + e.area + ' ' + (admin ? e.responsable_nombre || '' : '')).indexOf(norm(CAL.q)) >= 0); }); }
     function selector(etq, clave, lista) {
       var s = el('select', { onchange: function () { CAL[clave] = s.value; contenido(); } }, el('option', { value: '', text: 'Todos' }));
       lista.forEach(function (o) { s.appendChild(el('option', { value: o, text: o.charAt(0).toUpperCase() + o.slice(1) })); });
@@ -1758,7 +1758,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       var izq = el('div', { class: 'toolbar-l' }, seg);
       if (CAL.vista === 'mes') izq.appendChild(el('div', { class: 'month-nav' }, flecha('‹', 'Mes anterior', -1), titMes, flecha('›', 'Mes siguiente', 1),
         el('button', { type: 'button', class: 'btn small', text: 'Hoy', onclick: function () { var d = aFecha(hoy()); CAL.mes = new Date(d.getFullYear(), d.getMonth(), 1); CAL.sel = hoy(); contenido(); } })));
-      barra.replaceChildren(el('div', { class: 'toolbar' }, izq, el('div', { class: 'toolbar-r' }, selector('Departamento', 'area', AREAS), selector('Tipo', 'tipo', TIPOS), admin ? selector('Estado', 'estado', Object.keys(NOMBRE_ESTADO)) : null)));
+      barra.replaceChildren(el('div', { class: 'toolbar' }, izq, el('div', { class: 'toolbar-r' }, selector('Departamento', 'area', AREAS), selector('Tipo', 'tipo', TIPOS), admin ? selector('Estado', 'estado', Object.keys(NOMBRE_ESTADO)) : null), CAL.vista === 'mes' ? entrada('Buscar', 'q', 'search', admin ? 'Nombre, departamento o responsable' : 'Nombre o departamento') : null));
       if (CAL.vista !== 'mes') barra.appendChild(el('div', { class: 'toolbar sub' }, el('div', { class: 'toolbar-l' }, entrada('Desde', 'desde', 'date'), entrada('Hasta', 'hasta', 'date')),
         el('div', { class: 'toolbar-r' }, entrada('Buscar', 'q', 'search', admin ? 'Nombre, departamento o responsable' : 'Nombre o departamento'))));
     }
