@@ -1256,6 +1256,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       el('div', { class: 'sol-top' }, marca(s.semaforo), el('span', { class: 'pill ' + s.estado, text: ESTADOS_SOL[s.estado] || s.estado })),
       el('h2', { text: folioDe(s) + ' · ' + nombreMaterial(s.material) }),
       mensaje ? el('p', { class: 'hecho', role: 'status', text: mensaje }) : null,
+      s.eliminada_en ? el('p', { class: 'muted', role: 'status', text: 'Solicitud eliminada el ' + momento(s.eliminada_en) + ' h' + (s.eliminada_motivo ? ' · Motivo: ' + s.eliminada_motivo : '') }) : null,
       el('div', { class: 'datos' }, dato(s.evento_id ? 'Evento' : 'Solicitud sin evento', asuntoDe(s)), dato('Área', s.evento_area), dato('Solicita', s.solicitante_nombre || s.solicitante_correo),
         dato('Atiende', s.asignado_a || 'Sin asignar'), dato('Se necesita', f(s.fecha_requerida)), dato('Enviada', momento(s.creado_en) + ' h'),
         dato('Anticipación', s.dias_anticipacion + ' de ' + s.anticipacion_recomendada + ' días'), dato('Cambios solicitados', String(s.cambios))),
@@ -1370,7 +1371,21 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       ol.appendChild(el('li', {}, el('strong', { text: h.accion }), h.nota ? el('div', { class: 'sol-detalle', text: h.nota }) : null,
         el('div', { class: 'muted', text: momento(h.creado_en) + ' h · ' + (h.actor_nombre || '') })));
     });
-    bh.appendChild(ol); caja.appendChild(bh); caja.appendChild(error);
+    bh.appendChild(ol); caja.appendChild(bh);
+    if (admin && !s.eliminada_en) {
+      var motivo = el('input', { type: 'text', maxlength: 500, placeholder: 'Motivo (opcional; se incluye en el correo a quien la envió)' });
+      var accion = el('button', { type: 'button', class: 'danger', text: 'Eliminar solicitud' });
+      accion.onclick = function () {
+        accion.textContent = 'Confirmar: eliminar solicitud';
+        accion.onclick = function () {
+          hacer(accion, async function () { ok(await sb.rpc('eliminar_solicitud', { p_id: id, p_motivo: motivo.value.trim() || null })); }, 'Solicitud eliminada. Se avisó a quien la envió.');
+        };
+      };
+      caja.appendChild(el('div', { class: 'bloque' }, el('h3', { text: 'Eliminar solicitud' }),
+        el('p', { class: 'muted', text: 'La solicitud se marca como eliminada y se conserva su historial. Quien la envió recibe un correo.' }), motivo,
+        el('div', { class: 'actions' }, accion)));
+    }
+    caja.appendChild(error);
     abrir(caja);
   }
 
@@ -1680,6 +1695,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
         await cargarSesion('inicio');
       }));
       v.lastChild.appendChild(el('button', { type: 'button', class: 'ghost', text: 'Olvidé mi contraseña', style: 'margin-top:12px', onclick: olvideClave }));
+      v.lastChild.appendChild(el('button', { type: 'button', class: 'ghost', text: 'Reenviar correo de confirmación', style: 'margin-top:12px', onclick: reenviarConfirmacion }));
       v.appendChild(formulario('Crear cuenta para registrar eventos', [
         campo('Nombre completo', 'nombre', 'text', { required: '', maxlength: 120 }), campo('Área', 'area', null, { required: '' }, AREAS),
         campo('Correo', 'correo', 'email', { required: '' }), campo('Contraseña (mínimo 8 caracteres)', 'clave', 'password', { required: '', minlength: 8, autocomplete: 'new-password' })
@@ -1832,6 +1848,15 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       var r = await sb.auth.resetPasswordForEmail(d.correo, { redirectTo: BASE });
       if (r.error) throw new Error('No se pudo enviar el enlace. Espera unos minutos e inténtalo de nuevo.');
       dlg.close(); aviso('Si el correo tiene una cuenta, recibirás un enlace para crear una contraseña nueva. Revisa también el correo no deseado.');
+    }));
+  }
+  function reenviarConfirmacion() {
+    abrir(formulario('Reenviar correo de confirmación', [
+      campo('Correo con el que te registraste', 'correo', 'email', { required: '', autocomplete: 'email' })
+    ], 'Reenviar correo', async function (d) {
+      var r = await sb.auth.resend({ type: 'signup', email: d.correo, options: { emailRedirectTo: BASE } });
+      if (r.error) throw new Error('No se pudo reenviar el correo. Espera unos minutos e inténtalo de nuevo.');
+      dlg.close(); aviso('Si la cuenta está pendiente de confirmación, recibirás un nuevo correo. Revisa también el correo no deseado.');
     }));
   }
   function nuevaClave() {
