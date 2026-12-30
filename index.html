@@ -812,7 +812,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B13</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B12</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -894,8 +894,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   }
   function ok(r) { if (r.error) throw new Error(r.error.message); return r.data; }
   var BASE = location.origin + location.pathname;
-  var MANUAL = 'manual-eventos-bellavista.pdf';
-  function manualUrl() { return sb.storage.from('manuales').getPublicUrl(MANUAL).data.publicUrl; }
   var ENLACE = BASE + '?registro=1';
   var MENSAJE = 'Estimado equipo: para registrar un evento del Club, ingresen a ' + ENLACE + ' y creen su cuenta. Diseño y Comunicación la activará y revisará cada solicitud antes de publicarla en el calendario.';
   var dlg = $('dlg');
@@ -961,6 +959,21 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   var CERRADOS = ['entregada', 'rechazada', 'cancelada'];
   var DISENADORES = ['Axel', 'Lucero'];
   var LISTOS = [], FIL = { color: '', estado: '', area: '', origen: '', atiende: '', cambios: false };
+  async function subirAdjuntos(sid, lista) {
+    var fallos = [];
+    for (var i = 0; i < lista.length; i++) {
+      var a = lista[i];
+      if (a.size > 10485760) { fallos.push(a.name + ' (más de 10 MB)'); continue; }
+      var ext = (a.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+      var ruta = sid + '/' + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + i) + '.' + ext;
+      var tipo = a.type || 'application/octet-stream';
+      var up = await sb.storage.from('solicitudes-adjuntos').upload(ruta, a, { contentType: tipo });
+      if (up.error) { fallos.push(a.name); continue; }
+      var reg = await sb.rpc('subir_adjunto', { p_solicitud: sid, p_ruta: ruta, p_nombre: a.name.slice(0, 200), p_tipo: tipo, p_tamano: a.size });
+      if (reg.error) fallos.push(a.name);
+    }
+    return fallos;
+  }
   function nombreMaterial(k) { var m = MATERIALES.filter(function (x) { return x[0] === k; })[0]; return m ? m[1] : k; }
   function puede(id) { return LISTOS.some(function (e) { return e.id === id; }); }
   function puedeTicket() { return !!yo && (admin || !!(perfil && perfil.activo)); }
@@ -1021,15 +1034,19 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     var campos = ticket
       ? [el('label', { class: 'full', text: 'Asunto' }, titulo), el('label', { text: 'Tu área' }, area), el('label', { text: '¿Qué necesitas?' }, mat), etqFecha]
       : [el('label', { class: 'full', text: 'Evento' }, ev), el('label', { text: '¿Qué necesitas?' }, mat), etqFecha];
+    var adj = el('input', { type: 'file', multiple: true, accept: '.pdf,.jpg,.jpeg,.png,.heic,.webp,application/pdf,image/jpeg,image/png,image/heic,image/webp' });
+    campos.push(el('label', { class: 'full', text: 'Archivos de soporte (opcional: PDF, JPG, PNG, HEIC o WEBP; máximo 10 MB c/u)' }, adj));
     campos.push(el('label', { class: 'full', text: 'Detalle de la solicitud' }, detalle));
     var form = el('form', { onsubmit: async function (x) {
       x.preventDefault(); error.textContent = ''; enviar.disabled = true;
       try {
         var fila = ticket ? { titulo: titulo.value.trim(), evento_area: area.value } : { evento_id: ev.value };
         fila.material = mat.value; fila.fecha_requerida = fecha.value; fila.detalle = detalle.value.trim();
-        ok(await sb.from('solicitudes').insert(fila));
+        var nueva = ok(await sb.from('solicitudes').insert(fila).select('id').single());
+        var fallos = adj.files.length ? await subirAdjuntos(nueva.id, adj.files) : [];
         var que = nombreMaterial(mat.value);
         dlg.close(); actual = 'solicitudes'; await refrescar('Solicitud enviada: ' + que + '.');
+        if (fallos.length) aviso('La solicitud se guardó, pero no se pudieron subir: ' + fallos.join(', ') + '. Avisa a Diseño y Comunicación.', true);
       } catch (z) { error.textContent = z.message; enviar.disabled = false; }
     } }, el('div', { class: 'grid' }, ...campos), previo, error, el('div', { class: 'actions' }, enviar));
     if (!ticket && !LISTOS.length) form = el('p', { class: 'muted', text: 'No tienes eventos aprobados. Usa «Sin evento» o registra primero tu evento.' });
@@ -1211,14 +1228,15 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
   // Seguimiento de una solicitud: datos, versiones, correcciones e historial
   async function detalleSolicitud(id, mensaje) {
-    var s, vs, cs, hs;
+    var s, vs, cs, hs, ads;
     try {
       var r = await Promise.all([
         sb.from('solicitudes').select('*').eq('id', id).single(),
         sb.from('solicitud_versiones').select('*').eq('solicitud_id', id).order('n', { ascending: false }),
         sb.from('solicitud_correcciones').select('*').eq('solicitud_id', id).order('creado_en', { ascending: true }),
-        sb.from('solicitud_historial').select('*').eq('solicitud_id', id).order('id', { ascending: false })]);
-      s = ok(r[0]); vs = ok(r[1]); cs = ok(r[2]); hs = ok(r[3]);
+        sb.from('solicitud_historial').select('*').eq('solicitud_id', id).order('id', { ascending: false }),
+        sb.from('solicitud_adjuntos').select('*').eq('solicitud_id', id).order('creado_en', { ascending: true })]);
+      s = ok(r[0]); vs = ok(r[1]); cs = ok(r[2]); hs = ok(r[3]); ads = ok(r[4]);
     } catch (e) { aviso(e.message, true); return; }
     var error = el('p', { role: 'alert', style: 'color:var(--err)' });
     async function hacer(boton, tarea, msg) {
@@ -1334,6 +1352,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     }
     caja.appendChild(bc);
 
+    var ba = el('div', { class: 'bloque' }, el('h3', { text: 'Archivos de soporte' }));
+    if (!ads.length) ba.appendChild(el('p', { class: 'muted', text: 'Sin archivos adjuntos.' }));
+    ads.forEach(function (x) {
+      ba.appendChild(el('div', { class: 'sol-detalle' }, el('span', { text: x.nombre + ' · ' + (x.subido_por_nombre || '') + ' · ' + momento(x.creado_en) + ' h' }),
+        el('button', { type: 'button', class: 'ghost', text: 'Abrir', onclick: async function () {
+          var w = window.open('', '_blank'); if (w) w.opener = null;
+          var u = await sb.storage.from('solicitudes-adjuntos').createSignedUrl(x.ruta, 600);
+          if (u.error || !w) { if (w) w.close(); error.textContent = u.error ? u.error.message : 'Permite las ventanas emergentes para ver el archivo.'; return; }
+          w.location = u.data.signedUrl;
+        } })));
+    });
+    caja.appendChild(ba);
     var bh = el('div', { class: 'bloque' }, el('h3', { text: 'Historial' }));
     var ol = el('ol', { class: 'hist-sol' });
     hs.forEach(function (h) {
@@ -1459,20 +1489,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       el('label', { text: 'Umbral del amarillo (días)' }, umbral)));
     v.appendChild(el('div', { class: 'card' }, el('h2', { text: 'Plazos por material' }),
       el('p', { class: 'muted', text: 'Anticipación recomendada, excepciones por tipo de evento y límite de producción.' }), lista));
-    var subirManual = el('input', { type: 'file', accept: 'application/pdf' });
-    v.appendChild(el('div', { class: 'card' }, el('h2', { text: 'Manual de usuario' }),
-      el('p', { class: 'muted', text: 'El PDF que subas reemplaza el manual que consultan y descargan todos los usuarios desde el calendario.' }),
-      el('label', { text: 'Archivo PDF' }, subirManual),
-      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn primary', text: 'Subir manual', onclick: async function () {
-        var f = subirManual.files[0];
-        if (!f) return aviso('Elige un archivo PDF.', true);
-        if (f.type !== 'application/pdf') return aviso('El archivo debe ser PDF.', true);
-        try {
-          ok(await sb.storage.from('manuales').upload(MANUAL, f, { upsert: true, contentType: 'application/pdf', cacheControl: '60' }));
-          subirManual.value = '';
-          aviso('Manual actualizado. Ya lo pueden consultar y descargar los usuarios.');
-        } catch (x) { aviso(x.message, true); }
-      } }))));
     v.appendChild(el('div', { class: 'barra' }, guardar));
   }
 
@@ -1555,11 +1571,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     if (!yo) v.appendChild(el('div', { class: 'card barra' },
       el('div', {}, el('strong', { text: 'Modo consulta' }), el('div', { class: 'muted', text: 'Para registrar eventos, inicia sesión o crea tu cuenta.' })),
       el('button', { type: 'button', text: 'Iniciar sesión', onclick: function () { actual = 'entrar'; aviso(''); pintar(); } })));
-    v.appendChild(el('div', { class: 'card barra' },
-      el('div', {}, el('strong', { text: 'Manual de usuario' }), el('div', { class: 'muted', text: 'Guía de Eventos Bellavista en PDF: cómo entrar, registrar eventos y pedir apoyo a Diseño.' })),
-      el('div', { class: 'actions', style: 'margin:0' },
-        el('a', { class: 'btn small', href: manualUrl(), target: '_blank', rel: 'noopener', text: 'Consultar' }),
-        el('a', { class: 'btn small ghost', href: manualUrl(), download: 'Manual de usuario - Eventos Bellavista.pdf', text: 'Descargar PDF' }))));
     v.appendChild(barra); v.appendChild(cuerpo);
 
     function filtrados() { return todos.filter(function (e) { return (!CAL.area || e.area === CAL.area) && (!CAL.tipo || e.tipo === CAL.tipo) && (!admin || !CAL.estado || e.estado === CAL.estado); }); }
