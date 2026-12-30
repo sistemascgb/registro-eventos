@@ -804,6 +804,52 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .sla-fila > strong{padding-top:8px}
 @media(max-width:900px){.sla-fila{grid-template-columns:1fr 1fr}.sla-fila > strong{grid-column:1/-1;padding-top:0}}
 @media(max-width:600px){.top-right{gap:8px}.top-right .quien{display:none}}
+.resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:18px 0}
+.res{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px 20px;border-radius:18px;border:0;color:#fff;text-align:left;box-shadow:0 10px 24px rgba(20,40,30,.18);transition:transform .15s ease}
+.res:hover{transform:translateY(-2px)}
+.res-verde{background:linear-gradient(135deg,#1f8a4c,#3dbb72)}
+.res-amarillo{background:linear-gradient(135deg,#e7b416,#f9d95c);color:#3a2f00}
+.res-rojo{background:linear-gradient(135deg,#c8372d,#ec6a5e)}
+.res strong{font-family:inherit;font-size:44px;line-height:1;font-weight:700}
+.res.on{outline:3px solid #1d2b24;outline-offset:3px}
+.res .sem{background:rgba(255,255,255,.22);color:inherit;border-radius:999px;padding:4px 12px;font-weight:600}
+.res-amarillo .sem{background:rgba(58,47,0,.12)}
+.res .sem i{background:#fff}
+.res-amarillo .sem i{background:#3a2f00}
+.sol{border-left-width:10px;border-radius:16px}
+.sol-verde{background:linear-gradient(90deg,rgba(31,138,76,.10),transparent 45%)}
+.sol-amarillo{background:linear-gradient(90deg,rgba(231,180,22,.16),transparent 45%)}
+.sol-rojo{background:linear-gradient(90deg,rgba(200,55,45,.12),transparent 45%)}
+.sol h3{font-size:20px}
+.vistas{margin:8px 0 4px}
+.tabla-sol{width:100%;border-collapse:collapse;font-size:14px}
+.tabla-sol th{text-align:left;padding:10px 8px;background:#eef3ef;position:sticky;top:0}
+.tabla-sol td{padding:9px 8px;border-top:1px solid #e3e9e4;vertical-align:middle}
+.fila-sol{cursor:pointer}
+.fila-sol:hover td{background:#f4f8f5}
+.sem-card{border:0;color:#fff;box-shadow:0 10px 24px rgba(20,40,30,.16)}
+.sem-card::before{display:none}
+.sem-card.sc-verde{background:linear-gradient(135deg,#1f8a4c,#43c47a)}
+.sem-card.sc-amarillo{background:linear-gradient(135deg,#e7b416,#ffd95a);color:#3a2f00}
+.sem-card.sc-rojo{background:linear-gradient(135deg,#c8372d,#f0736a)}
+.sem-card .sc-num{font-size:46px;color:inherit}
+.sem-card .sc-name{color:inherit;font-size:15px}
+.sem-card .sc-phrase{color:inherit;opacity:.92}
+.sem-card .sc-pct{background:rgba(255,255,255,.24);color:inherit}
+.sc-amarillo.sem-card .sc-pct{background:rgba(58,47,0,.12)}
+.sem-card .sc-bar{background:rgba(255,255,255,.32)}
+.sem-card .sc-bar i{background:#fff}
+.sc-amarillo.sem-card .sc-bar{background:rgba(58,47,0,.15)}
+.sc-amarillo.sem-card .sc-bar i{background:#3a2f00}
+.tkpi:not(.sem-card){border:0;color:#fff;box-shadow:0 10px 24px rgba(20,40,30,.16)}
+.tkpi:not(.sem-card) strong{color:#fff}
+.tkpi:not(.sem-card) small{color:rgba(255,255,255,.9)}
+.tkpi:not(.sem-card):nth-child(1){background:linear-gradient(135deg,#2f5d8a,#5b8fc4)}
+.tkpi:not(.sem-card):nth-child(2){background:linear-gradient(135deg,#6a3fa0,#9b6fd1)}
+.tkpi:not(.sem-card):nth-child(3){background:linear-gradient(135deg,#d9662b,#f29a4c)}
+.tkpi:not(.sem-card):nth-child(4){background:linear-gradient(135deg,#0f7b7b,#3fb3a8)}
+.tkpi:not(.sem-card):hover{transform:translateY(-2px)}
+.tkpi{transition:transform .15s ease}
 </style>
 </head>
 <body>
@@ -812,7 +858,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B12</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B19</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -957,6 +1003,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   var SEMAFORO = { verde: 'Verde · A tiempo', amarillo: 'Amarillo · Fuera de tiempo', rojo: 'Rojo · Muy fuera de tiempo' };
   var ESTADOS_SOL = { nueva: 'Nueva', info_pendiente: 'Información pendiente', en_proceso: 'En diseño', en_revision: 'En revisión', cambios_solicitados: 'Cambios solicitados', aprobada: 'Aprobada', entregada: 'Entregada', rechazada: 'No procede', cancelada: 'Cancelada' };
   var CERRADOS = ['entregada', 'rechazada', 'cancelada'];
+  var FECHAS = { ced: '', ceh: '', vfd: '', vfh: '' }; // enviada (creación) y vencimiento (fecha necesaria), desde/hasta
+  var SOLVISTA = 'tarjetas', ULT_LISTA = [];
   // Vencida: sigue abierta y la fecha necesaria ya pasó (hora de Ciudad de México).
   function esVencida(s) { return !s.eliminada_en && CERRADOS.indexOf(s.estado) < 0 && s.fecha_requerida < hoy(); }
   function pastillaVencida() { return el('span', { class: 'pill', style: 'background:#fbe3e0;color:#c8372d', text: 'Vencida' }); }
@@ -1059,6 +1107,38 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   function botonSolicitar(id) { return el('button', { type: 'button', text: 'Solicitar apoyo', onclick: function (x) { x.stopPropagation(); solicitar(id, 'evento'); } }); }
   function folioDe(s) { return 'SOL-' + String(s.folio).padStart(4, '0'); }
   function asuntoDe(s) { return s.evento_nombre || s.titulo || '[DATO]'; }
+  // Tabla de solicitudes (administradores): una fila por solicitud, clic para abrir el seguimiento.
+  function tablaSolicitudes(lista) {
+    var t = el('table', { class: 'rep tabla-sol' }), cab = el('tr');
+    ['Folio', 'Semáforo', 'Estado', 'Tipo', 'Evento o título', 'Área', 'Enviada', 'Fecha necesaria', 'Vencimiento', 'Atiende', 'Cambios'].forEach(function (c) { cab.appendChild(el('th', { text: c })); });
+    t.appendChild(cab);
+    lista.forEach(function (s) {
+      var tr = el('tr', { class: 'fila-sol', onclick: function () { detalleSolicitud(s.id); } });
+      tr.appendChild(el('td', { text: folioDe(s) }));
+      tr.appendChild(el('td', {}, marca(s.semaforo)));
+      tr.appendChild(el('td', { text: ESTADOS_SOL[s.estado] || s.estado }));
+      tr.appendChild(el('td', { text: nombreMaterial(s.material) }));
+      tr.appendChild(el('td', { text: asuntoDe(s) }));
+      tr.appendChild(el('td', { text: s.evento_area || '' }));
+      tr.appendChild(el('td', { text: f(diaMx(s.creado_en)) }));
+      tr.appendChild(el('td', { text: f(s.fecha_requerida) }));
+      tr.appendChild(el('td', {}, esVencida(s) ? pastillaVencida() : (CERRADOS.indexOf(s.estado) < 0 ? el('span', { class: 'muted', text: 'Al día' }) : el('span', { class: 'muted', text: '—' }))));
+      tr.appendChild(el('td', { text: s.asignado_a || 'Sin asignar' }));
+      tr.appendChild(el('td', { text: String(s.cambios) }));
+      t.appendChild(tr);
+    });
+    return el('div', { class: 'rep-caja' }, t);
+  }
+  // Exporta a Excel las solicitudes que se ven con los filtros actuales (hoja Resumen y hoja Detalle).
+  function exportarSolicitudes(lista) {
+    var guardado = { desde: REP.desde, hasta: REP.hasta }, R2;
+    REP.desde = ''; REP.hasta = '';
+    try { R2 = armaReporte(lista, ''); } finally { REP.desde = guardado.desde; REP.hasta = guardado.hasta; }
+    R2.periodo = 'Solicitudes exportadas: ' + lista.length
+      + ' · Enviadas: ' + (FECHAS.ced || 'desde el inicio') + ' a ' + (FECHAS.ceh || 'hoy')
+      + ' · Vencimiento: ' + (FECHAS.vfd || 'sin inicio') + ' a ' + (FECHAS.vfh || 'sin fin');
+    descargar(libro(R2), 'Solicitudes_' + hoy() + '.xlsx');
+  }
   function origenDe(s) { return s.evento_id ? s.evento_nombre + ' (' + f(s.evento_inicio) + ')' : 'Sin evento · ' + (s.titulo || ''); }
 
   // Reporte de solicitudes por rango de fechas de envío (Excel y PDF)
@@ -1204,26 +1284,47 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     if (admin) { filtro('Área', 'area', pares(AREAS), 'Todas'); filtro('Atiende', 'atiende', pares(DISENADORES).concat([['nadie', 'Sin asignar']]), 'Todos'); }
     if (FIL.cambios) barra.appendChild(el('button', { type: 'button', class: 'ghost', text: 'Quitar filtro «con cambios»', onclick: function () { FIL.cambios = false; pintar(); } }));
     rep = admin ? seccionReporte(todas.filter(function (s) { return !s.eliminada_en; })) : null;
+    function rango(etq, d, h) {
+      var i1 = el('input', { type: 'date' }), i2 = el('input', { type: 'date' });
+      i1.value = FECHAS[d]; i2.value = FECHAS[h];
+      i1.onchange = function () { FECHAS[d] = i1.value; pinta(); };
+      i2.onchange = function () { FECHAS[h] = i2.value; pinta(); };
+      barra.appendChild(el('label', { text: etq + ' desde' }, i1));
+      barra.appendChild(el('label', { text: etq + ' hasta' }, i2));
+    }
+    rango('Enviada', 'ced', 'ceh');
+    rango('Vence (fecha necesaria)', 'vfd', 'vfh');
+    if (admin) {
+      v.appendChild(el('div', { class: 'actions vistas' },
+        el('button', { type: 'button', class: SOLVISTA === 'tarjetas' ? '' : 'ghost', text: 'Vista de tarjetas', onclick: function () { SOLVISTA = 'tarjetas'; pintar(); } }),
+        el('button', { type: 'button', class: SOLVISTA === 'tabla' ? '' : 'ghost', text: 'Vista de tabla', onclick: function () { SOLVISTA = 'tabla'; pintar(); } }),
+        el('button', { type: 'button', class: 'ghost', text: 'Exportar lo filtrado a Excel', onclick: function () { exportarSolicitudes(ULT_LISTA); } })));
+    }
     v.appendChild(barra); if (rep) v.appendChild(rep.nodo); v.appendChild(lista);
     function pinta() {
       lista.replaceChildren();
       var ver = todas.filter(function (s) {
+        var creada = diaMx(s.creado_en);
         return (FIL.estado === 'eliminadas' ? !!s.eliminada_en : !s.eliminada_en)
           && (!FIL.color || s.semaforo === FIL.color)
           && (!FIL.estado || (FIL.estado === 'abiertas' ? CERRADOS.indexOf(s.estado) < 0 : FIL.estado === 'vencidas' ? esVencida(s) : s.estado === FIL.estado))
           && (!FIL.origen || (FIL.origen === 'evento') === !!s.evento_id)
           && (!FIL.cambios || s.cambios > 0)
           && (!admin || !FIL.area || s.evento_area === FIL.area)
-          && (!admin || !FIL.atiende || (FIL.atiende === 'nadie' ? !s.asignado_a : s.asignado_a === FIL.atiende));
+          && (!admin || !FIL.atiende || (FIL.atiende === 'nadie' ? !s.asignado_a : s.asignado_a === FIL.atiende))
+          && (!FECHAS.ced || creada >= FECHAS.ced) && (!FECHAS.ceh || creada <= FECHAS.ceh)
+          && (!FECHAS.vfd || s.fecha_requerida >= FECHAS.vfd) && (!FECHAS.vfh || s.fecha_requerida <= FECHAS.vfh);
       });
-      if (!ver.length) lista.appendChild(el('p', { class: 'muted', text: todas.length ? 'No hay solicitudes con estos filtros.' : 'Todavía no hay solicitudes.' }));
+      ULT_LISTA = ver;
+      if (!ver.length) { lista.appendChild(el('p', { class: 'muted', text: todas.length ? 'No hay solicitudes con estos filtros.' : 'Todavía no hay solicitudes.' })); return; }
+      if (admin && SOLVISTA === 'tabla') { lista.appendChild(tablaSolicitudes(ver)); return; }
       ver.forEach(function (s) {
         var abre = function () { detalleSolicitud(s.id); };
         lista.appendChild(el('article', { class: 'card sol sol-' + s.semaforo, onclick: abre },
           el('div', { class: 'sol-top' }, marca(s.semaforo), el('span', { class: 'pill ' + s.estado, text: ESTADOS_SOL[s.estado] || s.estado }), esVencida(s) ? pastillaVencida() : null),
           el('h3', { text: folioDe(s) + ' · ' + nombreMaterial(s.material) }),
           el('div', { class: 'muted', text: origenDe(s) + ' · ' + (s.evento_area || '') }),
-          el('div', { class: 'muted', text: 'Se necesita: ' + f(s.fecha_requerida) + ' · Atiende: ' + (s.asignado_a || 'sin asignar') + ' · Cambios: ' + s.cambios }),
+          el('div', { class: 'muted', text: 'Enviada: ' + f(diaMx(s.creado_en)) + ' · Se necesita: ' + f(s.fecha_requerida) + ' · Atiende: ' + (s.asignado_a || 'sin asignar') + ' · Cambios: ' + s.cambios }),
           el('div', { class: 'actions' }, el('button', { type: 'button', class: 'ghost', text: 'Ver seguimiento e historial', onclick: function (x) { x.stopPropagation(); abre(); } }))));
       });
     }
