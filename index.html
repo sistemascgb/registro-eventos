@@ -850,6 +850,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .tkpi:not(.sem-card):nth-child(4){background:linear-gradient(135deg,#0f7b7b,#3fb3a8)}
 .tkpi:not(.sem-card):hover{transform:translateY(-2px)}
 .tkpi{transition:transform .15s ease}
+.conversacion .msg{padding:10px 12px;border-radius:12px;margin:8px 0;background:#f2f6f3}
+.conversacion .msg-admin{background:#e9f4ee;border-left:4px solid #1f8a4c}
+.conversacion .msg-sol{background:#fdf6e3;border-left:4px solid #e7b416}
+.conversacion .msg-top{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.conversacion .msg p{margin:6px 0 0;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -858,7 +863,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="logo-wrap"><div class="logo-mark" id="logo" role="img" aria-label="Bellavista Golf & Country Club"></div></div>
     <div class="brand"><div class="brand-name">Eventos Bellavista</div><div class="brand-area">Diseño y Comunicación</div><div class="brand-tag">Ideas, proyectos y comunicación en un solo lugar.</div></div>
     <nav class="nav" id="menu"></nav>
-    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B19</div>
+    <div class="sidebar-foot">Club de Golf Bellavista<br>Versión B20</div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -1333,15 +1338,16 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
   // Seguimiento de una solicitud: datos, versiones, correcciones e historial
   async function detalleSolicitud(id, mensaje) {
-    var s, vs, cs, hs, ads;
+    var s, vs, cs, hs, ads, ms;
     try {
       var r = await Promise.all([
         sb.from('solicitudes').select('*').eq('id', id).single(),
         sb.from('solicitud_versiones').select('*').eq('solicitud_id', id).order('n', { ascending: false }),
         sb.from('solicitud_correcciones').select('*').eq('solicitud_id', id).order('creado_en', { ascending: true }),
         sb.from('solicitud_historial').select('*').eq('solicitud_id', id).order('id', { ascending: false }),
-        sb.from('solicitud_adjuntos').select('*').eq('solicitud_id', id).order('creado_en', { ascending: true })]);
-      s = ok(r[0]); vs = ok(r[1]); cs = ok(r[2]); hs = ok(r[3]); ads = ok(r[4]);
+        sb.from('solicitud_adjuntos').select('*').eq('solicitud_id', id).order('creado_en', { ascending: true }),
+        sb.from('solicitud_mensajes').select('*').eq('solicitud_id', id).order('creado_en', { ascending: true })]);
+      s = ok(r[0]); vs = ok(r[1]); cs = ok(r[2]); hs = ok(r[3]); ads = ok(r[4]); ms = ok(r[5]);
     } catch (e) { aviso(e.message, true); return; }
     var error = el('p', { role: 'alert', style: 'color:var(--err)' });
     async function hacer(boton, tarea, msg) {
@@ -1484,6 +1490,27 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
         } })));
     });
     caja.appendChild(ba);
+    // Conversación entre quien solicita y los administradores (las notas internas irán después).
+    var conv = el('div', { class: 'bloque conversacion' }, el('h3', { text: 'Conversación' }));
+    if (!ms.length) conv.appendChild(el('p', { class: 'muted', text: 'Todavía no hay mensajes en esta solicitud.' }));
+    ms.forEach(function (m) {
+      conv.appendChild(el('div', { class: 'msg ' + (m.es_admin ? 'msg-admin' : 'msg-sol') },
+        el('div', { class: 'msg-top' }, el('strong', { text: m.autor_nombre || '' }), el('span', { class: 'muted', text: momento(m.creado_en) + ' h' })),
+        el('p', { text: m.texto })));
+    });
+    var cerradaConv = CERRADOS.indexOf(s.estado) >= 0 || !!s.eliminada_en;
+    if (!cerradaConv) {
+      var txtMsg = el('textarea', { maxlength: 2000, placeholder: 'Escribe un mensaje sobre esta solicitud' });
+      conv.appendChild(el('label', { text: 'Nuevo mensaje' }, txtMsg));
+      conv.appendChild(el('div', { class: 'actions' }, boton('Enviar mensaje', '', async function () {
+        if (!txtMsg.value.trim()) throw new Error('Escribe el mensaje.');
+        ok(await sb.rpc('enviar_mensaje_solicitud', { p_id: id, p_texto: txtMsg.value }));
+      }, 'Mensaje enviado.')));
+    } else {
+      conv.appendChild(el('p', { class: 'muted', text: 'La solicitud está cerrada; la conversación es de solo lectura.' }));
+    }
+    caja.appendChild(conv);
+
     var bh = el('div', { class: 'bloque' }, el('h3', { text: 'Historial' }));
     var ol = el('ol', { class: 'hist-sol' });
     hs.forEach(function (h) {
