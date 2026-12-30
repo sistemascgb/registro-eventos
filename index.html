@@ -957,6 +957,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   var SEMAFORO = { verde: 'Verde · A tiempo', amarillo: 'Amarillo · Fuera de tiempo', rojo: 'Rojo · Muy fuera de tiempo' };
   var ESTADOS_SOL = { nueva: 'Nueva', info_pendiente: 'Información pendiente', en_proceso: 'En diseño', en_revision: 'En revisión', cambios_solicitados: 'Cambios solicitados', aprobada: 'Aprobada', entregada: 'Entregada', rechazada: 'No procede', cancelada: 'Cancelada' };
   var CERRADOS = ['entregada', 'rechazada', 'cancelada'];
+  // Vencida: sigue abierta y la fecha necesaria ya pasó (hora de Ciudad de México).
+  function esVencida(s) { return !s.eliminada_en && CERRADOS.indexOf(s.estado) < 0 && s.fecha_requerida < hoy(); }
+  function pastillaVencida() { return el('span', { class: 'pill', style: 'background:#fbe3e0;color:#c8372d', text: 'Vencida' }); }
   var DISENADORES = ['Axel', 'Lucero'];
   var LISTOS = [], FIL = { color: '', estado: '', area: '', origen: '', atiende: '', cambios: false };
   async function subirAdjuntos(sid, lista) {
@@ -1197,7 +1200,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     }
     var rep = null;
     filtro('Camino', 'origen', [['evento', 'Con evento'], ['ticket', 'Sin evento (ticket)']], 'Todos');
-    filtro('Estado', 'estado', [['abiertas', 'Abiertas']].concat(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; })), 'Todos');
+    filtro('Estado', 'estado', [['abiertas', 'Abiertas'], ['vencidas', 'Vencidas (pasó la fecha necesaria)']].concat(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; })), 'Todos');
     if (admin) { filtro('Área', 'area', pares(AREAS), 'Todas'); filtro('Atiende', 'atiende', pares(DISENADORES).concat([['nadie', 'Sin asignar']]), 'Todos'); }
     if (FIL.cambios) barra.appendChild(el('button', { type: 'button', class: 'ghost', text: 'Quitar filtro «con cambios»', onclick: function () { FIL.cambios = false; pintar(); } }));
     rep = admin ? seccionReporte(todas) : null;
@@ -1206,7 +1209,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       lista.replaceChildren();
       var ver = todas.filter(function (s) {
         return (!FIL.color || s.semaforo === FIL.color)
-          && (!FIL.estado || (FIL.estado === 'abiertas' ? CERRADOS.indexOf(s.estado) < 0 : s.estado === FIL.estado))
+          && (!FIL.estado || (FIL.estado === 'abiertas' ? CERRADOS.indexOf(s.estado) < 0 : FIL.estado === 'vencidas' ? esVencida(s) : s.estado === FIL.estado))
           && (!FIL.origen || (FIL.origen === 'evento') === !!s.evento_id)
           && (!FIL.cambios || s.cambios > 0)
           && (!admin || !FIL.area || s.evento_area === FIL.area)
@@ -1216,7 +1219,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       ver.forEach(function (s) {
         var abre = function () { detalleSolicitud(s.id); };
         lista.appendChild(el('article', { class: 'card sol sol-' + s.semaforo, onclick: abre },
-          el('div', { class: 'sol-top' }, marca(s.semaforo), el('span', { class: 'pill ' + s.estado, text: ESTADOS_SOL[s.estado] || s.estado })),
+          el('div', { class: 'sol-top' }, marca(s.semaforo), el('span', { class: 'pill ' + s.estado, text: ESTADOS_SOL[s.estado] || s.estado }), esVencida(s) ? pastillaVencida() : null),
           el('h3', { text: folioDe(s) + ' · ' + nombreMaterial(s.material) }),
           el('div', { class: 'muted', text: origenDe(s) + ' · ' + (s.evento_area || '') }),
           el('div', { class: 'muted', text: 'Se necesita: ' + f(s.fecha_requerida) + ' · Atiende: ' + (s.asignado_a || 'sin asignar') + ' · Cambios: ' + s.cambios }),
@@ -1253,7 +1256,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     var cerrada = CERRADOS.indexOf(s.estado) >= 0;
     var abiertas = cs.filter(function (c) { return !c.atendida_en; });
     var caja = el('div', { class: 'card seguimiento' },
-      el('div', { class: 'sol-top' }, marca(s.semaforo), el('span', { class: 'pill ' + s.estado, text: ESTADOS_SOL[s.estado] || s.estado })),
+      el('div', { class: 'sol-top' }, marca(s.semaforo), el('span', { class: 'pill ' + s.estado, text: ESTADOS_SOL[s.estado] || s.estado }), esVencida(s) ? pastillaVencida() : null),
       el('h2', { text: folioDe(s) + ' · ' + nombreMaterial(s.material) }),
       mensaje ? el('p', { class: 'hecho', role: 'status', text: mensaje }) : null,
       s.eliminada_en ? el('p', { class: 'muted', role: 'status', text: 'Solicitud eliminada el ' + momento(s.eliminada_en) + ' h' + (s.eliminada_motivo ? ' · Motivo: ' + s.eliminada_motivo : '') }) : null,
@@ -1262,6 +1265,20 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
         dato('Anticipación', s.dias_anticipacion + ' de ' + s.anticipacion_recomendada + ' días'), dato('Cambios solicitados', String(s.cambios))),
       el('p', { class: 'sol-detalle', text: s.detalle }),
       s.comentario_admin ? el('p', { class: 'muted', text: 'Comentario de Diseño: ' + s.comentario_admin }) : null);
+
+    // Fecha necesaria: la puede cambiar quien solicitó (mientras esté nueva o con info pendiente) o un administrador (mientras esté abierta).
+    var puedeFecha = !cerrada && (admin || (s.solicitante_id === yo.id && (s.estado === 'nueva' || s.estado === 'info_pendiente')));
+    if (esVencida(s)) caja.appendChild(el('p', { class: 'hecho', role: 'status', style: 'background:#fbe3e0;color:#c8372d', text: 'Esta solicitud ya pasó su fecha necesaria y sigue abierta.' }));
+    if (puedeFecha) {
+      var nueva = el('input', { type: 'date', min: hoy() }); nueva.value = s.fecha_requerida;
+      caja.appendChild(el('div', { class: 'bloque' }, el('h3', { text: 'Fecha necesaria' }),
+        el('p', { class: 'muted', text: 'Cambios de fecha: ' + (s.cambios_fecha || 0) + '. Al cambiarla se recalcula el semáforo y la anticipación.' }),
+        el('label', { text: 'Nueva fecha necesaria' }, nueva),
+        el('div', { class: 'actions' }, boton('Cambiar fecha', '', async function () {
+          if (!nueva.value) throw new Error('Elige la nueva fecha.');
+          ok(await sb.rpc('cambiar_fecha_solicitud', { p_id: id, p_fecha: nueva.value }));
+        }, 'Fecha necesaria actualizada.'))));
+    }
 
     if (s.estado === 'info_pendiente') {
       var info = el('textarea', { maxlength: 2000 });
