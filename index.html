@@ -1186,7 +1186,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     else v.appendChild(el('div', { class: 'card', text: 'Tu cuenta aún no está activa. Diseño y Comunicación la activará para que puedas crear solicitudes.' }));
     var resumen = el('div', { class: 'resumen' });
     COLORES.forEach(function (c) {
-      var n = todas.filter(function (s) { return s.semaforo === c; }).length;
+      var n = todas.filter(function (s) { return s.semaforo === c && !s.eliminada_en; }).length;
       resumen.appendChild(el('button', { type: 'button', class: 'btn res res-' + c + (FIL.color === c ? ' on' : ''), 'aria-pressed': String(FIL.color === c), onclick: function () { FIL.color = FIL.color === c ? '' : c; pintar(); } },
         el('strong', { text: String(n) }), marca(c)));
     });
@@ -1200,15 +1200,16 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     }
     var rep = null;
     filtro('Camino', 'origen', [['evento', 'Con evento'], ['ticket', 'Sin evento (ticket)']], 'Todos');
-    filtro('Estado', 'estado', [['abiertas', 'Abiertas'], ['vencidas', 'Vencidas (pasó la fecha necesaria)']].concat(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; })), 'Todos');
+    filtro('Estado', 'estado', [['abiertas', 'Abiertas'], ['vencidas', 'Vencidas (pasó la fecha necesaria)']].concat(Object.keys(ESTADOS_SOL).map(function (k) { return [k, ESTADOS_SOL[k]]; })).concat(admin ? [['eliminadas', 'Eliminadas (solo administradores)']] : []), 'Todos');
     if (admin) { filtro('Área', 'area', pares(AREAS), 'Todas'); filtro('Atiende', 'atiende', pares(DISENADORES).concat([['nadie', 'Sin asignar']]), 'Todos'); }
     if (FIL.cambios) barra.appendChild(el('button', { type: 'button', class: 'ghost', text: 'Quitar filtro «con cambios»', onclick: function () { FIL.cambios = false; pintar(); } }));
-    rep = admin ? seccionReporte(todas) : null;
+    rep = admin ? seccionReporte(todas.filter(function (s) { return !s.eliminada_en; })) : null;
     v.appendChild(barra); if (rep) v.appendChild(rep.nodo); v.appendChild(lista);
     function pinta() {
       lista.replaceChildren();
       var ver = todas.filter(function (s) {
-        return (!FIL.color || s.semaforo === FIL.color)
+        return (FIL.estado === 'eliminadas' ? !!s.eliminada_en : !s.eliminada_en)
+          && (!FIL.color || s.semaforo === FIL.color)
           && (!FIL.estado || (FIL.estado === 'abiertas' ? CERRADOS.indexOf(s.estado) < 0 : FIL.estado === 'vencidas' ? esVencida(s) : s.estado === FIL.estado))
           && (!FIL.origen || (FIL.origen === 'evento') === !!s.evento_id)
           && (!FIL.cambios || s.cambios > 0)
@@ -1409,7 +1410,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   // Tablero de seguimiento (administradores)
   var TAB = { desde: '', hasta: '' };
   async function vistaTablero(v) {
-    var todas = ok(await sb.from('solicitudes').select('*'));
+    var todas = ok(await sb.from('solicitudes').select('*')).filter(function (s) { return !s.eliminada_en; });
     var salida = el('div');
     function fecha(etq, clave) { var i = el('input', { type: 'date' }); i.value = TAB[clave]; i.onchange = function () { TAB[clave] = i.value; calcula(); }; return el('label', { text: etq }, i); }
     v.appendChild(el('div', { class: 'barra filtros' }, fecha('Enviadas desde', 'desde'), fecha('Hasta', 'hasta')));
